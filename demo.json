@@ -1,0 +1,133 @@
+{
+  "gameData": {
+    "gameMode": "CLASSIC",
+    "mapNumber": 11,
+    "gameTime": 1122
+  },
+  "activePlayer": {
+    "riotId": "Riverlight#MID",
+    "currentGold": 1386.4
+  },
+  "allPlayers": [
+    {
+      "team": "ORDER",
+      "riotId": "Orion#NA1",
+      "championName": "Gnar",
+      "level": 13,
+      "scores": {
+        "kills": 2,
+        "deaths": 2,
+        "assists": 3,
+        "creepScore": 149
+      }
+    },
+    {
+      "team": "ORDER",
+      "riotId": "Daybreak#NA1",
+      "championName": "Vi",
+      "level": 11,
+      "scores": {
+        "kills": 4,
+        "deaths": 3,
+        "assists": 6,
+        "creepScore": 114
+      }
+    },
+    {
+      "team": "ORDER",
+      "riotId": "Riverlight#MID",
+      "championName": "Ahri",
+      "level": 13,
+      "scores": {
+        "kills": 6,
+        "deaths": 1,
+        "assists": 7,
+        "creepScore": 158
+      }
+    },
+    {
+      "team": "ORDER",
+      "riotId": "Jellybean#NA1",
+      "championName": "Jinx",
+      "level": 11,
+      "scores": {
+        "kills": 4,
+        "deaths": 2,
+        "assists": 5,
+        "creepScore": 146
+      }
+    },
+    {
+      "team": "ORDER",
+      "riotId": "Moondust#NA1",
+      "championName": "Nami",
+      "level": 10,
+      "scores": {
+        "kills": 1,
+        "deaths": 3,
+        "assists": 12,
+        "creepScore": 20
+      }
+    },
+    {
+      "team": "CHAOS",
+      "riotId": "Tempest#NA1",
+      "championName": "Camille",
+      "level": 12,
+      "scores": {
+        "kills": 3,
+        "deaths": 2,
+        "assists": 2,
+        "creepScore": 148
+      }
+    },
+    {
+      "team": "CHAOS",
+      "riotId": "Kestrel#NA1",
+      "championName": "Lee Sin",
+      "level": 11,
+      "scores": {
+        "kills": 2,
+        "deaths": 4,
+        "assists": 4,
+        "creepScore": 107
+      }
+    },
+    {
+      "team": "CHAOS",
+      "riotId": "Nightfall#NA1",
+      "championName": "Viktor",
+      "level": 12,
+      "scores": {
+        "kills": 1,
+        "deaths": 3,
+        "assists": 3,
+        "creepScore": 158
+      }
+    },
+    {
+      "team": "CHAOS",
+      "riotId": "Sorbet#NA1",
+      "championName": "Ezreal",
+      "level": 11,
+      "scores": {
+        "kills": 4,
+        "deaths": 3,
+        "assists": 3,
+        "creepScore": 143
+      }
+    },
+    {
+      "team": "CHAOS",
+      "riotId": "Rain check#NA1",
+      "championName": "Leona",
+      "level": 9,
+      "scores": {
+        "kills": 1,
+        "deaths": 5,
+        "assists": 6,
+        "creepScore": 24
+      }
+    }
+  ]
+}

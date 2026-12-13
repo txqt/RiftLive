@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="Portraits\*.png;Portraits\index.json;riotgames.pem;demo.json;Guide\*.png;Guide\catalog.json;Guide\champion-ids.json" />
+    <!-- Riot Data Dragon: https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Ahri_0.jpg -->
+    <Resource Include="Portraits\Ahri_0.jpg" />
+    <Resource Include="Fonts\*.ttf;Fonts\OFL.txt" />
+    <Compile Remove="Checks\**" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,895 @@
+<Window x:Class="RiftLive.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:RiftLive"
+        Title="Rift Live — League of Legends" Width="1120" Height="768" MinWidth="960" MinHeight="560"
+        Background="#0B1019" Foreground="#F2F6FD" FontFamily="{DynamicResource BodyFont}" FontSize="15"
+        WindowStartupLocation="CenterScreen" UseLayoutRounding="True" Typography.NumeralAlignment="Tabular">
+    <Window.Resources>
+    <ResourceDictionary>
+        <ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary Source="Controls.xaml"/>
+        </ResourceDictionary.MergedDictionaries>
+        <BooleanToVisibilityConverter x:Key="VisibleIf"/>
+        <Style x:Key="Nav" TargetType="RadioButton">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="4,5"/>
+            <Setter Property="Height" Value="44"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="#B7C5D7"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Tile" Background="Transparent" CornerRadius="8">
+                            <StackPanel VerticalAlignment="Center">
+                                <Path Width="18" Height="18" HorizontalAlignment="Center" Stroke="{TemplateBinding Foreground}"
+                                      StrokeThickness="1.5" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"/>
+                                <ContentPresenter HorizontalAlignment="Center" TextBlock.FontSize="14" TextBlock.FontWeight="Medium" Margin="0,2,0,0"/>
+                            </StackPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Tile" Property="Background" Value="#202B3A"/>
+                                <Setter Property="Foreground" Value="#F2F6FD"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Tile" Property="Background" Value="#173033"/>
+                                <Setter Property="Foreground" Value="#56E2C6"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Tab" TargetType="RadioButton">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="#BDD0E4"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Line" BorderThickness="0,0,0,2" Padding="8,0" Height="36" Margin="0,0,4,0">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="#F2F6FD"/></Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter Property="Foreground" Value="#56E2C6"/>
+                                <Setter TargetName="Line" Property="BorderBrush" Value="#56E2C6"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <SolidColorBrush x:Key="Muted" Color="#ABBBCE"/>
+        <SolidColorBrush x:Key="Rule" Color="#253143"/>
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="#131C29"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Rule}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="12"/>
+        </Style>
+        <Style x:Key="Small" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <SolidColorBrush x:Key="Field" Color="#0D141E"/>
+        <SolidColorBrush x:Key="FieldLine" Color="#46566A"/>
+        <Geometry x:Key="Tick">M3,8 L6,11 L13,5</Geometry>
+        <Style TargetType="CheckBox">
+            <Setter Property="Foreground" Value="#F2F6FD"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="MinHeight" Value="24"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <DockPanel Background="Transparent">
+                            <Border x:Name="Box" Width="18" Height="18" CornerRadius="4" VerticalAlignment="Center"
+                                    BorderBrush="#8294A9" BorderThickness="1" Background="{StaticResource Field}">
+                                <Path x:Name="Mark" Data="{StaticResource Tick}" Visibility="Hidden" Stroke="#09231F"
+                                      StrokeThickness="2" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                            </Border>
+                            <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+                        </DockPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Box" Property="Background" Value="{StaticResource Mint}"/>
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Mint}"/>
+                                <Setter TargetName="Mark" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Box" Property="BorderBrush" Value="#F2F6FD"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.6"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Optional" TargetType="TextBlock">
+            <Style.Triggers>
+                <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="Input" TargetType="Control">
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Foreground" Value="#F2F6FD"/>
+            <Setter Property="Background" Value="{StaticResource Field}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource FieldLine}"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Control">
+                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="8">
+                            <ScrollViewer x:Name="PART_ContentHost"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True"><Setter Property="BorderBrush" Value="{StaticResource Muted}"/></Trigger>
+                <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="BorderBrush" Value="{StaticResource Mint}"/></Trigger>
+                <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.6"/></Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style TargetType="TextBox" BasedOn="{StaticResource Input}">
+            <Setter Property="CaretBrush" Value="#F2F6FD"/>
+        </Style>
+        <Style TargetType="PasswordBox" BasedOn="{StaticResource Input}">
+            <Setter Property="CaretBrush" Value="#F2F6FD"/>
+        </Style>
+        <Style x:Key="ScrollStep" TargetType="RepeatButton">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RepeatButton">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="4">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#223246"/></Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style TargetType="ScrollBar">
+            <Style.Triggers>
+                <Trigger Property="Orientation" Value="Vertical">
+                    <Setter Property="Width" Value="16"/>
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ScrollBar">
+                                <DockPanel>
+                                    <RepeatButton DockPanel.Dock="Top" Height="16" Style="{StaticResource ScrollStep}" Command="ScrollBar.LineUpCommand">
+                                        <Path Data="M0,4 L4,0 L8,4" Stroke="{StaticResource Muted}" StrokeThickness="1.5"/>
+                                    </RepeatButton>
+                                    <RepeatButton DockPanel.Dock="Bottom" Height="16" Style="{StaticResource ScrollStep}" Command="ScrollBar.LineDownCommand">
+                                        <Path Data="M0,0 L4,4 L8,0" Stroke="{StaticResource Muted}" StrokeThickness="1.5"/>
+                                    </RepeatButton>
+                                    <Track x:Name="PART_Track" IsDirectionReversed="True">
+                                        <Track.DecreaseRepeatButton>
+                                            <RepeatButton Style="{StaticResource ScrollStep}" Command="ScrollBar.PageUpCommand"/>
+                                        </Track.DecreaseRepeatButton>
+                                        <Track.Thumb>
+                                            <Thumb>
+                                                <Thumb.Template>
+                                                    <ControlTemplate TargetType="Thumb">
+                                                        <Border Background="Transparent" Padding="4,0">
+                                                            <Border x:Name="Grip" Background="#53667C" CornerRadius="4"/>
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Grip" Property="Background" Value="{StaticResource Muted}"/></Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Thumb.Template>
+                                            </Thumb>
+                                        </Track.Thumb>
+                                        <Track.IncreaseRepeatButton>
+                                            <RepeatButton Style="{StaticResource ScrollStep}" Command="ScrollBar.PageDownCommand"/>
+                                        </Track.IncreaseRepeatButton>
+                                    </Track>
+                                </DockPanel>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style TargetType="ListBoxItem">
+            <Setter Property="Foreground" Value="#F2F6FD"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="MinHeight" Value="36"/>
+            <Setter Property="Padding" Value="8,4"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Row" Background="Transparent" Padding="{TemplateBinding Padding}"
+                                BorderThickness="1" BorderBrush="Transparent" CornerRadius="8">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="#223246"/></Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="#193838"/>
+                                <Setter Property="Foreground" Value="{StaticResource Mint}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Row" Property="BorderBrush" Value="{StaticResource Mint}"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="ComboBox" BasedOn="{StaticResource Input}">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+            <Setter Property="Margin" Value="0,4,8,4"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <Border x:Name="FieldBox" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="1" CornerRadius="8">
+                                <DockPanel Margin="8,0,4,0">
+                                    <Path x:Name="Chevron" DockPanel.Dock="Right" Width="16" Height="16" VerticalAlignment="Center"
+                                          Margin="4,0,0,0" Data="M3,6 L8,11 L13,6" Stroke="#BDD0E4" StrokeThickness="1.5" StrokeLineJoin="Round"/>
+                                    <ContentPresenter x:Name="Selection" VerticalAlignment="Center" ClipToBounds="True"
+                                        Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                        ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"/>
+                                </DockPanel>
+                            </Border>
+                            <ToggleButton x:Name="Pick" Focusable="False" ClickMode="Press" Cursor="Hand"
+                                IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton"><Border Background="Transparent"/></ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <Popup x:Name="PART_Popup" AllowsTransparency="True" Placement="Bottom"
+                                   IsOpen="{TemplateBinding IsDropDownOpen}" Focusable="False">
+                                <Border Background="#192331" BorderBrush="{StaticResource FieldLine}" BorderThickness="1" Padding="4"
+                                        CornerRadius="8" MinWidth="{Binding ActualWidth, ElementName=Pick}" MaxHeight="{TemplateBinding MaxDropDownHeight}">
+                                    <ScrollViewer CanContentScroll="True" VerticalScrollBarVisibility="Auto"><ItemsPresenter/></ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsDropDownOpen" Value="True">
+                                <Setter TargetName="FieldBox" Property="BorderBrush" Value="{StaticResource Mint}"/>
+                                <Setter TargetName="Chevron" Property="Stroke" Value="{StaticResource Mint}"/>
+                                <Setter TargetName="Chevron" Property="Data" Value="M3,10 L8,5 L13,10"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="ItemContainerStyle">
+                <Setter.Value>
+                    <Style TargetType="ComboBoxItem">
+                        <Setter Property="Foreground" Value="#F2F6FD"/>
+                        <Setter Property="Cursor" Value="Hand"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ComboBoxItem">
+                                    <Border x:Name="Option" MinHeight="36" Padding="8,4" Background="Transparent" CornerRadius="4">
+                                        <DockPanel VerticalAlignment="Center">
+                                            <Path x:Name="Mark" DockPanel.Dock="Right" Data="{StaticResource Tick}" Visibility="Hidden"
+                                                  Width="16" Height="16" Margin="12,0,0,0" Stroke="{StaticResource Mint}" StrokeThickness="2"/>
+                                            <ContentPresenter VerticalAlignment="Center"/>
+                                        </DockPanel>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter Property="Foreground" Value="{StaticResource Mint}"/>
+                                            <Setter TargetName="Mark" Property="Visibility" Value="Visible"/>
+                                        </Trigger>
+                                        <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Option" Property="Background" Value="#2B3B4E"/></Trigger>
+                                        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.6"/></Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <DataTemplate x:Key="IconChoice">
+            <DockPanel ToolTip="{Binding Option}" AutomationProperties.Name="{Binding Option}">
+                <Image x:Name="Icon" Source="{Binding Portrait}" Width="24" Height="24" Margin="0,0,8,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+                <TextBlock x:Name="Label" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Text" Value="{Binding Option}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Name, RelativeSource={RelativeSource TemplatedParent}}" Value="Selection">
+                                    <Setter Property="Text" Value="{Binding Text, RelativeSource={RelativeSource AncestorType=ComboBox}}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </DockPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Portrait}" Value="{x:Null}">
+                    <Setter TargetName="Icon" Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+        <Style x:Key="IconRow" TargetType="ItemsControl">
+            <Setter Property="ItemsPanel"><Setter.Value><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></Setter.Value></Setter>
+            <Setter Property="ItemTemplate">
+                <Setter.Value>
+                    <DataTemplate>
+                        <Grid Margin="0,0,4,4" ToolTip="{Binding Name}">
+                            <Image x:Name="Icon" AutomationProperties.Name="{Binding Name}" Source="{Binding Portrait}" Width="32" Height="32" RenderOptions.BitmapScalingMode="HighQuality"/>
+                            <TextBlock x:Name="Fallback" Text="{Binding Name}" Visibility="Collapsed" VerticalAlignment="Center"/>
+                        </Grid>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding Kind}" Value="Spells">
+                                <Setter TargetName="Icon" Property="Width" Value="28"/>
+                                <Setter TargetName="Icon" Property="Height" Value="28"/>
+                                <Setter TargetName="Icon" Property="Margin" Value="0,2"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Portrait}" Value="{x:Null}">
+                                <Setter TargetName="Icon" Property="Visibility" Value="Collapsed"/>
+                                <Setter TargetName="Fallback" Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="HasItems" Value="False"><Setter Property="Visibility" Value="Collapsed"/></Trigger>
+            </Style.Triggers>
+        </Style>
+        <DataTemplate x:Key="Avatar">
+            <Grid>
+                <Border Background="#253448" CornerRadius="6">
+                    <TextBlock Text="{Binding Initial}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <Border CornerRadius="6">
+                    <Border.Background><ImageBrush ImageSource="{Binding Portrait}" RenderOptions.BitmapScalingMode="HighQuality"/></Border.Background>
+                </Border>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:Key="LoadingTeam">
+            <StackPanel>
+                <TextBlock Text="{Binding Label}" FontSize="18" Foreground="{Binding Color}" Margin="0,8"/>
+                <ItemsControl ItemsSource="{Binding Picks}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="5"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate><DataTemplate>
+                        <Border Style="{DynamicResource Card}" Padding="8" Margin="0,0,8,0">
+                            <StackPanel>
+                                <ContentControl Content="{Binding Entry}" ContentTemplate="{DynamicResource Avatar}" Width="48" Height="48"/>
+                                <TextBlock Text="{Binding Entry.Name, FallbackValue=Waiting}" HorizontalAlignment="Center" FontWeight="SemiBold" Margin="0,4"/>
+                                <TextBlock Text="{Binding Info}" TextWrapping="Wrap" TextAlignment="Center" Foreground="#BDD0E4" FontSize="13"/>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate></ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{Binding Damage}" Style="{StaticResource Optional}" Foreground="{StaticResource Muted}" FontSize="13" Margin="0,4,0,12"/>
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="GameRow">
+            <DockPanel Margin="0,8">
+                <ContentControl Content="{Binding Champion}" ContentTemplate="{StaticResource Avatar}" Width="36" Height="36" Margin="0,0,12,0"/>
+                <StackPanel>
+                    <TextBlock Text="{Binding Champion.Name}" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" Foreground="#BDD0E4"/>
+                    <TextBlock Text="{Binding Badge}" Foreground="{StaticResource Mint}" FontWeight="SemiBold"/>
+                    <ItemsControl ItemsSource="{Binding Stats.Items}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate><DataTemplate>
+                            <Image Width="26" Height="26" Margin="0,4,4,4" Source="{Binding Portrait}" ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name}"/>
+                        </DataTemplate></ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{Binding Augments}" Style="{StaticResource Optional}" FontSize="13" TextWrapping="Wrap" Foreground="#F8CF7D"/>
+                </StackPanel>
+            </DockPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="TeamBoard">
+            <Border Style="{StaticResource Card}" VerticalAlignment="Top">
+                <StackPanel>
+                    <DockPanel Margin="16,12">
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Totals}" VerticalAlignment="Center" Foreground="{StaticResource Muted}"/>
+                        <Rectangle Fill="{Binding Color}" Width="4" Height="16" RadiusX="2" RadiusY="2" Margin="0,0,12,0"/>
+                        <TextBlock Text="{Binding Label}" FontWeight="SemiBold" FontSize="16" Foreground="{Binding Color}"/>
+                    </DockPanel>
+                    <TextBlock Style="{StaticResource Optional}" Text="{Binding Damage}" TextWrapping="Wrap" Foreground="#BDD0E4" FontSize="13" Margin="16,0,16,8"/>
+                    <DockPanel Background="#101824" Height="32" TextBlock.FontSize="13" TextBlock.Foreground="{StaticResource Muted}">
+                        <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" Margin="0,0,16,0" VerticalAlignment="Center" Text="CS/min"/>
+                        <TextBlock DockPanel.Dock="Right" Width="48" TextAlignment="Right" VerticalAlignment="Center" Text="CS"/>
+                        <TextBlock DockPanel.Dock="Right" Width="104" TextAlignment="Center" VerticalAlignment="Center" Text="K / D / A"/>
+                        <TextBlock Text="Player" Margin="16,0,0,0" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <ItemsControl ItemsSource="{Binding Players}" Margin="0,0,0,4">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border x:Name="PlayerRow" BorderBrush="{StaticResource Rule}" BorderThickness="0,1,0,0" MinHeight="52" Padding="0,4,16,4">
+                                    <DockPanel VerticalAlignment="Center">
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Pace}" Width="60" TextAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource Muted}"/>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Stats.CreepScore}" Width="48" TextAlignment="Right" VerticalAlignment="Center"/>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Stats.Line}" Width="104" TextAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                                        <Border x:Name="Marker" Width="4" Margin="0,0,12,0" CornerRadius="2"/>
+                                        <ContentControl Width="36" Height="36" Content="{Binding}" ContentTemplate="{StaticResource Avatar}"/>
+                                        <StackPanel Margin="12,0,0,0">
+                                            <TextBlock x:Name="PlayerName" Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" ToolTip="{Binding Name}"/>
+                                            <TextBlock Style="{StaticResource Small}"><Run Text="{Binding Champion, Mode=OneWay}"/> · Lv <Run Text="{Binding Level, Mode=OneWay}"/></TextBlock>
+                                            <TextBlock Style="{StaticResource Optional}" FontSize="13" Text="{Binding Detail}" Foreground="#BDD0E4" TextTrimming="CharacterEllipsis" ToolTip="{Binding Detail}"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsMe}" Value="True">
+                                        <Setter TargetName="PlayerRow" Property="Background" Value="#172C30"/>
+                                        <Setter TargetName="Marker" Property="Background" Value="{StaticResource Mint}"/>
+                                        <Setter TargetName="PlayerName" Property="Foreground" Value="{StaticResource Mint}"/>
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </ResourceDictionary>
+    </Window.Resources>
+    <DockPanel Background="#0B1019">
+        <Border DockPanel.Dock="Left" Width="80" Background="#101721" BorderBrush="{StaticResource Rule}" BorderThickness="0,0,1,0">
+            <DockPanel>
+                <Grid DockPanel.Dock="Top" Height="60">
+                    <Path Data="M0,26 L12,2 H21 L9,26 Z M15,26 L23,10 L31,26 H23 L22,22 L20,26 Z" Fill="{StaticResource Mint}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Grid>
+                <UniformGrid Columns="1" VerticalAlignment="Top" Margin="0,8">
+                    <RadioButton x:Name="LiveTab" Content="Live" Style="{StaticResource Nav}" IsChecked="True"
+                                 Tag="M1,9 H5 L8,2 L11,16 L14,9 H17"/>
+                    <RadioButton x:Name="PlayTab" Content="Play" Style="{StaticResource Nav}"
+                                 Tag="M4,2 L16,9 L4,16 Z"/>
+                    <RadioButton x:Name="DraftTab" Content="Draft" Style="{StaticResource Nav}"
+                                 Tag="M2,3 H8 V9 H2 Z M11,3 H16 V9 H11 Z M3,14 L6,17 L14,11"/>
+                    <RadioButton x:Name="MetaTab" Content="Meta" Style="{StaticResource Nav}"
+                                 Tag="M2,16 V10 H5 V16 Z M8,16 V6 H11 V16 Z M14,16 V2 H17 V16 Z"/>
+                    <RadioButton x:Name="ExploreTab" Content="Explore" Style="{StaticResource Nav}"
+                                 Tag="M1,9 A8,8 0 1 1 17,9 A8,8 0 1 1 1,9 Z M12.5,5.5 L10.5,10.5 L5.5,12.5 L7.5,7.5 Z"/>
+                    <RadioButton x:Name="ProfileTab" Content="Profile" Style="{StaticResource Nav}"
+                                 Tag="M5.5,5 A3.5,3.5 0 1 1 12.5,5 A3.5,3.5 0 1 1 5.5,5 Z M2,17 V15 C2,10 16,10 16,15 V17"/>
+                    <RadioButton x:Name="LibraryTab" Content="Library" Style="{StaticResource Nav}"
+                                 Tag="M9,4 Q6,2 1,3 V15 Q6,14 9,16 Q12,14 17,15 V3 Q12,2 9,4 V16"/>
+                    <RadioButton x:Name="BuildTab" Content="Builds" Style="{StaticResource Nav}"
+                                 Tag="M1,5 L9,1 L17,5 L9,9 Z M1,9 L9,13 L17,9 M1,13 L9,17 L17,13"/>
+                    <RadioButton x:Name="RecapTab" Content="Post-game" Style="{StaticResource Nav}"
+                                 Tag="M1,3 V8 H6 M1,8 A8,8 0 1 1 3,14 M9,5 V9 L12,11"/>
+                </UniformGrid>
+            </DockPanel>
+        </Border>
+        <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="60"/><RowDefinition/><RowDefinition Height="32"/>
+        </Grid.RowDefinitions>
+        <Border Background="#101721" BorderBrush="{StaticResource Rule}" BorderThickness="0,0,0,1" Padding="24,0">
+            <DockPanel VerticalAlignment="Center">
+                <Button DockPanel.Dock="Right" Click="OpenSettings" Padding="8,0" Background="#1C2838" ToolTip="Settings" AutomationProperties.Name="Settings" Margin="16,0,0,0">
+                    <Path Width="18" Height="18" Stroke="#BDD0E4" StrokeThickness="1.5" StrokeLineJoin="Round"
+                          Data="M1,5 H4 M8,5 H17 M1,13 H10 M14,13 H17 M4,5 A2,2 0 1 1 8,5 A2,2 0 1 1 4,5 M10,13 A2,2 0 1 1 14,13 A2,2 0 1 1 10,13"/>
+                </Button>
+                <Button x:Name="ExitDemo" Content="Exit demo" Click="TogglePreview" DockPanel.Dock="Right" Margin="16,0,0,0" Padding="12,0"/>
+                <TextBlock x:Name="Status" DockPanel.Dock="Right" FontSize="15" FontWeight="Medium" VerticalAlignment="Center"/>
+                <Ellipse DockPanel.Dock="Right" Fill="{Binding Foreground, ElementName=Status}" Width="8" Height="8" Margin="0,0,8,0"/>
+                <TextBlock Text="Rift Live" Style="{StaticResource Value}" FontSize="24" VerticalAlignment="Center"/>
+                <Button Click="OpenFind" Padding="12,0,8,0" FontSize="15" Margin="32,0,0,0" HorizontalAlignment="Left" Background="#1C2838"
+                        AutomationProperties.Name="Search League" AutomationProperties.AcceleratorKey="Ctrl+K">
+                    <DockPanel Width="248">
+                        <Path Stroke="#9BAEC4" StrokeThickness="1.5" Width="18" Height="18" VerticalAlignment="Center"
+                              Data="M2,8 A6,6 0 1 1 14,8 A6,6 0 1 1 2,8 M12,12 L17,17"/>
+                        <Border DockPanel.Dock="Right" Background="#101721" CornerRadius="4" Padding="4,2">
+                            <TextBlock Text="Ctrl + K" FontSize="13" FontWeight="Medium" Foreground="#BDD0E4"/>
+                        </Border>
+                        <TextBlock Text="Search League" FontWeight="Medium" Foreground="#BDD0E4" Margin="8,0" VerticalAlignment="Center"/>
+                    </DockPanel>
+                </Button>
+            </DockPanel>
+        </Border>
+        <local:PlayPane x:Name="Play" Grid.Row="1" DataContext="{x:Null}"
+                        Visibility="{Binding IsChecked, ElementName=PlayTab, Converter={StaticResource VisibleIf}}"/>
+        <local:DraftPane x:Name="Draft" Grid.Row="1" DataContext="{x:Null}"
+                         Visibility="{Binding IsChecked, ElementName=DraftTab, Converter={StaticResource VisibleIf}}"/>
+        <local:ExplorePane x:Name="Explore" Grid.Row="1" DataContext="{x:Null}" Visibility="{Binding IsChecked, ElementName=ExploreTab, Converter={StaticResource VisibleIf}}"/>
+        <local:MetaPane x:Name="MetaView" Grid.Row="1" DataContext="{x:Null}" Visibility="{Binding IsChecked, ElementName=MetaTab, Converter={StaticResource VisibleIf}}"/>
+        <local:GuidePane x:Name="Guide" Grid.Row="1" DataContext="{x:Null}" Visibility="Collapsed"/>
+        <Grid Grid.Row="1" Visibility="{Binding IsChecked, ElementName=RecapTab, Converter={StaticResource VisibleIf}}">
+            <DockPanel>
+            <DockPanel DockPanel.Dock="Top" Margin="24,12,24,0">
+                <Button DockPanel.Dock="Right" x:Name="CopyGame" Content="Copy summary" Click="CopyResult" Padding="12,0" Height="36" IsEnabled="False"/>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="16,0">
+                    <RadioButton x:Name="Overview" Content="Overview" IsChecked="True" Style="{StaticResource Tab}"/>
+                    <RadioButton x:Name="StatsTab" Content="Stats" Style="{StaticResource Tab}"/>
+                    <RadioButton x:Name="Snapshot" Content="Live snapshot" Style="{StaticResource Tab}"/>
+                </StackPanel>
+                <ComboBox x:Name="Recent" Margin="0" DisplayMemberPath="Title" AutomationProperties.Name="Recent results" SelectionChanged="SelectGame"/>
+            </DockPanel>
+            <Grid>
+            <ScrollViewer x:Name="Official" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" DataContext="{x:Null}">
+                <StackPanel Margin="24,16">
+                    <TextBlock Text="{Binding Title}" Style="{StaticResource Value}" Visibility="{Binding IsChecked, ElementName=StatsTab, Converter={StaticResource VisibleIf}}"/>
+                    <TextBlock Text="League Client · Match history · Scores by Rift Live" Style="{StaticResource Small}" Margin="0,0,0,12" Visibility="{Binding IsChecked, ElementName=StatsTab, Converter={StaticResource VisibleIf}}"/>
+                    <StackPanel Visibility="{Binding IsChecked, ElementName=Overview, Converter={StaticResource VisibleIf}}">
+                        <DockPanel Margin="0,0,0,8">
+                            <Button x:Name="CopyCard" DockPanel.Dock="Right" Content="Copy image" Click="CopyImage" Padding="12,4" Margin="8,0,0,0"/>
+                            <Button DockPanel.Dock="Right" Content="Card settings" Click="OpenSettings" Padding="12,4"/>
+                            <TextBlock Text="League Client · Rift Live scores are local estimates" Foreground="#BDD0E4" TextWrapping="Wrap" VerticalAlignment="Center"
+                                ToolTip="Damage 35 · Kill participation 30 · Survival 20 · Vision 10 · Healing 5. Ranked among players in this match."/>
+                        </DockPanel>
+                        <Border x:Name="ShareCard" Style="{StaticResource Card}" Padding="16">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Title}" FontSize="18" TextWrapping="Wrap" Foreground="{StaticResource Mint}" FontWeight="SemiBold" Margin="0,0,0,12"/>
+                                <DockPanel Margin="0,0,0,12">
+                                    <ContentControl Content="{Binding Me.Champion}" ContentTemplate="{StaticResource Avatar}" Width="56" Height="56" Margin="0,0,16,0"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock FontSize="20" FontWeight="SemiBold"><Run Text="{Binding Me.Stats.TotalDamageDealtToChampions, Mode=OneWay, StringFormat=N0}"/> damage to champions</TextBlock>
+                                        <TextBlock Text="{Binding Performance}" Foreground="#BDD0E4" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding CardScore}" Style="{StaticResource Optional}" Foreground="#F8CF7D"/>
+                                    </StackPanel>
+                                </DockPanel>
+                                <TextBlock Text="{Binding Me.Summary}" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource Mint}" TextWrapping="Wrap"/>
+                                <StackPanel Visibility="{Binding IsChecked, ElementName=CardStats, Converter={StaticResource VisibleIf}}">
+                                <TextBlock Text="{Binding Me.Stats.Damage}" Margin="0,12,0,4" TextWrapping="Wrap"/>
+                                <TextBlock Text="{Binding Me.Stats.Misc}" TextWrapping="Wrap" Foreground="#BDD0E4"/>
+                                <TextBlock Text="{Binding LiveStats}" Style="{StaticResource Optional}" TextWrapping="Wrap" Foreground="#BDD0E4"/>
+                                </StackPanel>
+                                <TextBlock Text="{Binding Me.Augments}" Visibility="{Binding IsChecked, ElementName=CardAugments, Converter={StaticResource VisibleIf}}" TextWrapping="Wrap" Foreground="#F8CF7D" Margin="0,6,0,0"/>
+                                <ItemsControl ItemsSource="{Binding Me.Stats.Items}" Visibility="{Binding IsChecked, ElementName=CardItems, Converter={StaticResource VisibleIf}}" Margin="0,12,0,0">
+                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate><DataTemplate><Image Source="{Binding Portrait}" ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name}" Width="40" Height="40" Margin="0,0,8,0"/></DataTemplate></ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                        <TextBlock x:Name="SupportText" Style="{StaticResource Optional}" TextWrapping="Wrap" Foreground="#BDD0E4" Margin="0,12,0,0"/>
+                        <TextBlock Text="{Binding Benchmark}" TextWrapping="Wrap" Foreground="#BDD0E4" Margin="0,12,0,0"/>
+                        <ItemsControl ItemsSource="{Binding Sides}" Margin="0,16">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate><DataTemplate>
+                                <StackPanel Margin="0,0,12,12">
+                                    <TextBlock Text="{Binding Label}" Foreground="#75B6FF" FontSize="18"/>
+                                    <ItemsControl ItemsSource="{Binding Players}" ItemTemplate="{StaticResource GameRow}"/>
+                                </StackPanel>
+                            </DataTemplate></ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                    <ItemsControl ItemsSource="{Binding Game.Participants}" Visibility="{Binding IsChecked, ElementName=StatsTab, Converter={StaticResource VisibleIf}}">
+                        <ItemsControl.ItemTemplate><DataTemplate>
+                            <Border Style="{DynamicResource Card}" Padding="12" Margin="0,0,0,8">
+                                <StackPanel>
+                                    <ContentControl Content="{Binding}" ContentTemplate="{DynamicResource GameRow}"/>
+                                    <TextBlock Text="{Binding Stats.Damage}" Foreground="#BDD0E4" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding Stats.Misc}" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate></ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
+            <TextBlock x:Name="NoRecap" Text="Your scoreboard will appear here after a live match" Foreground="{StaticResource Muted}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="16"/>
+            <ScrollViewer x:Name="RecapView" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" DataContext="{x:Null}">
+                <StackPanel Margin="24,12,24,4" MaxWidth="1400">
+                    <TextBlock Style="{StaticResource Value}">Last observed · <Run Text="{Binding Last.Map, Mode=OneWay}"/> · <Run Text="{Binding Last.Clock, Mode=OneWay}"/></TextBlock>
+                    <TextBlock Style="{StaticResource Small}" Text="{Binding Notice}"/>
+                    <ItemsControl ItemsSource="{Binding Items}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate><DataTemplate><Image Source="{Binding Portrait}" ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name}" Width="36" Height="36" Margin="0,8,8,0"/></DataTemplate></ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Style="{StaticResource Optional}" Text="{Binding Last.Defenses}" Foreground="#BDD0E4" Margin="0,4,0,0"/>
+                    <Border Style="{StaticResource Card}" Margin="0,12" Padding="16,8">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Summary}" Foreground="{StaticResource Mint}" FontWeight="SemiBold"/>
+                            <Viewbox Stretch="Fill" Height="88" Margin="0,8,0,0">
+                                <Viewbox.Style>
+                                    <Style TargetType="Viewbox">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Chart.Count}" Value="0"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Viewbox.Style>
+                                <Canvas Width="840" Height="88">
+                                    <Path Stroke="#334456" Data="M0,4 H840 M0,44 H840 M0,84 H840"/>
+                                    <Polyline Points="{Binding Chart}" Stroke="{StaticResource Mint}" StrokeThickness="2" StrokeLineJoin="Round"/>
+                                </Canvas>
+                            </Viewbox>
+                        </StackPanel>
+                    </Border>
+                    <ItemsControl ItemsSource="{Binding Last.Teams}" ItemTemplate="{StaticResource TeamBoard}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
+            </Grid>
+            </DockPanel>
+        </Grid>
+        <local:ProfilePane x:Name="LookupPane" Grid.Row="1" DataContext="{x:Null}"
+                           Visibility="{Binding IsChecked, ElementName=ProfileTab, Converter={StaticResource VisibleIf}}"/>
+        <Grid Grid.Row="1" Visibility="{Binding IsChecked, ElementName=LiveTab, Converter={StaticResource VisibleIf}}">
+        <Grid x:Name="Waiting" MaxWidth="1440">
+            <Grid.Resources>
+                <DataTemplate x:Key="Lineup">
+                    <ItemsControl ItemsSource="{Binding Players}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel>
+                                    <ContentControl Width="52" Height="52" Content="{Binding}" ContentTemplate="{StaticResource Avatar}"/>
+                                    <TextBlock Text="{Binding Champion}" TextAlignment="Center" FontSize="15" FontWeight="Medium" Foreground="#CAD4E2" Margin="0,8,0,0"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </DataTemplate>
+            </Grid.Resources>
+            <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="1*"/><ColumnDefinition Width="9*"/></Grid.ColumnDefinitions>
+                <Grid.OpacityMask>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Offset="0" Color="Black"/>
+                        <GradientStop Offset="0.48" Color="Black"/>
+                        <GradientStop Offset="0.84" Color="Transparent"/>
+                    </LinearGradientBrush>
+                </Grid.OpacityMask>
+                <Border Grid.Column="1" RenderOptions.BitmapScalingMode="HighQuality">
+                    <Border.Background>
+                        <ImageBrush ImageSource="Portraits/Ahri_0.jpg" Stretch="UniformToFill" AlignmentY="Top"/>
+                    </Border.Background>
+                    <Border.OpacityMask>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                            <GradientStop Offset="0" Color="Transparent"/>
+                            <GradientStop Offset="0.28" Color="#38000000"/>
+                            <GradientStop Offset="0.52" Color="Black"/>
+                            <GradientStop Offset="0.92" Color="Black"/>
+                            <GradientStop Offset="1" Color="Transparent"/>
+                        </LinearGradientBrush>
+                    </Border.OpacityMask>
+                </Border>
+            </Grid>
+            <Grid Margin="40,0,40,32">
+                <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left">
+                    <TextBlock Style="{StaticResource Value}" FontSize="52" Text="Live scoreboard"/>
+                    <TextBlock x:Name="Message" Foreground="#CBD6E4" Width="348" HorizontalAlignment="Left"
+                               TextWrapping="Wrap" FontSize="18" LineHeight="24" Margin="0,12,0,24"/>
+                    <Button x:Name="PreviewButton" Style="{StaticResource PrimaryButton}" Height="44" FontSize="16" Padding="20,0"
+                            Click="TogglePreview" HorizontalAlignment="Left" AutomationProperties.Name="Preview match">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="M4,2 L15,9 L4,16 Z" Width="18" Height="18" Fill="#09231F" VerticalAlignment="Center"/>
+                            <TextBlock Text="Preview match" Margin="8,0,0,0"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+                <Grid Grid.Row="1">
+                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="176"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                    <ContentControl Content="{Binding Blue}" ContentTemplate="{StaticResource Lineup}" VerticalAlignment="Center"/>
+                    <StackPanel Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Map, StringFormat=Demo · {0}}" TextAlignment="Center" Style="{StaticResource Small}"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,4">
+                            <TextBlock Text="{Binding Blue.Kills}" Foreground="{Binding Blue.Color}" Style="{StaticResource Value}" FontSize="44"/>
+                            <TextBlock Text="–" FontSize="20" VerticalAlignment="Center" Foreground="{StaticResource Muted}" Margin="12,0"/>
+                            <TextBlock Text="{Binding Red.Kills}" Foreground="{Binding Red.Color}" Style="{StaticResource Value}" FontSize="44"/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding Clock}" TextAlignment="Center" Style="{StaticResource Value}" FontSize="20" Foreground="#BDD0E4"/>
+                    </StackPanel>
+                    <ContentControl Grid.Column="2" Content="{Binding Red}" ContentTemplate="{StaticResource Lineup}" VerticalAlignment="Center"/>
+                </Grid>
+            </Grid>
+        </Grid>
+        <ScrollViewer x:Name="Loading" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="24,12">
+                <TextBlock Text="Match loading" Style="{StaticResource Value}"/>
+                <ItemsControl x:Name="LoadingTeams" ItemTemplate="{StaticResource LoadingTeam}"/>
+                <local:AdviceView x:Name="LoadingAdvice" DataContext="{x:Null}"/>
+            </StackPanel>
+        </ScrollViewer>
+        <ScrollViewer x:Name="Dashboard" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ScrollViewer.Resources>
+                <DataTemplate x:Key="LiveTeam">
+                    <Grid x:Name="Side">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="76"/>
+                            <RowDefinition Height="Auto" SharedSizeGroup="Estimate"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <DockPanel Margin="16,0,0,0">
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Kills}" Foreground="{Binding Color}" Style="{StaticResource Value}" FontSize="48"
+                                       VerticalAlignment="Center" Margin="0,0,40,0"/>
+                            <StackPanel VerticalAlignment="Center" FlowDirection="LeftToRight">
+                                <TextBlock x:Name="TeamName" Text="{Binding Label}" Foreground="{Binding Color}" Style="{StaticResource Value}" FontSize="24"/>
+                                <TextBlock x:Name="TeamStats" Text="{Binding Totals, StringFormat={}{0}  KDA}" Style="{StaticResource Small}"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <TextBlock Grid.Row="1" x:Name="Estimate" Style="{StaticResource Optional}" Text="{Binding Damage}" FlowDirection="LeftToRight"
+                                   TextWrapping="Wrap" Foreground="#BDD0E4" FontSize="13" Margin="16,0,16,12"/>
+                        <ItemsControl Grid.Row="2" ItemsSource="{Binding Players}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border x:Name="Row" Background="#111A26" BorderThickness="0,1,0,0" BorderBrush="{StaticResource Rule}" Padding="0,2,12,2" MinHeight="60">
+                                        <Grid VerticalAlignment="Center">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="16"/><ColumnDefinition Width="44"/><ColumnDefinition/>
+                                                <ColumnDefinition Width="76"/><ColumnDefinition Width="104"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Border x:Name="Stripe" Width="4" HorizontalAlignment="Left" CornerRadius="2"/>
+                                            <Grid Grid.Column="1" FlowDirection="LeftToRight" VerticalAlignment="Center">
+                                                <ContentControl Width="44" Height="44" Content="{Binding}" ContentTemplate="{StaticResource Avatar}"/>
+                                                <Border Background="#101721" BorderThickness="1" BorderBrush="#445168" CornerRadius="4"
+                                                        MinWidth="20" Height="20" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-4,-4">
+                                                    <TextBlock Text="{Binding Level}" FontSize="13" VerticalAlignment="Center" TextAlignment="Center" ToolTip="Champion level"/>
+                                                </Border>
+                                            </Grid>
+                                            <StackPanel Grid.Column="2" x:Name="Identity" VerticalAlignment="Center" Margin="12,0" FlowDirection="LeftToRight">
+                                                <TextBlock x:Name="Summoner" Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
+                                                <TextBlock Text="{Binding Champion}" Foreground="{StaticResource Muted}" FontSize="14" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Style="{StaticResource Optional}" FontSize="13" Text="{Binding Detail}" Foreground="#BDD0E4" TextTrimming="CharacterEllipsis" ToolTip="{Binding Detail}"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="3" VerticalAlignment="Center" FlowDirection="LeftToRight" TextBlock.TextAlignment="Center">
+                                                <TextBlock Text="{Binding Stats.CreepScore, StringFormat={}{0} CS}"/>
+                                                <TextBlock Text="{Binding Pace, StringFormat={}{0} / min}" Style="{StaticResource Small}"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="4" VerticalAlignment="Center" FlowDirection="LeftToRight" TextBlock.TextAlignment="Center">
+                                                <TextBlock Text="{Binding Stats.Line}" Style="{StaticResource Value}" FontSize="18"/>
+                                                <TextBlock Text="{Binding Stats.Ratio}" Style="{StaticResource Small}"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                    <DataTemplate.Triggers>
+                                        <Trigger SourceName="Row" Property="FlowDirection" Value="RightToLeft">
+                                            <Setter TargetName="Identity" Property="TextBlock.TextAlignment" Value="Right"/>
+                                        </Trigger>
+                                        <DataTrigger Binding="{Binding IsMe}" Value="True">
+                                            <Setter TargetName="Row" Property="Background" Value="#152D31"/>
+                                            <Setter TargetName="Stripe" Property="Background" Value="{StaticResource Mint}"/>
+                                            <Setter TargetName="Summoner" Property="Foreground" Value="{StaticResource Mint}"/>
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Grid>
+                    <DataTemplate.Triggers>
+                        <Trigger SourceName="Side" Property="FlowDirection" Value="RightToLeft">
+                            <Setter TargetName="TeamName" Property="TextAlignment" Value="Right"/>
+                            <Setter TargetName="TeamStats" Property="TextAlignment" Value="Right"/>
+                            <Setter TargetName="Estimate" Property="TextAlignment" Value="Right"/>
+                        </Trigger>
+                    </DataTemplate.Triggers>
+                </DataTemplate>
+            </ScrollViewer.Resources>
+            <StackPanel Margin="24,0,24,8" MaxWidth="1400">
+                <DockPanel Height="64">
+                    <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Orientation="Horizontal" ToolTip="Game time">
+                        <Path Data="M1,9 A8,8 0 1 1 17,9 A8,8 0 1 1 1,9 M9,4 V9 L12,11" StrokeThickness="1.5" Stroke="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBlock Text="{Binding Clock}" Style="{StaticResource Value}" FontSize="24"/>
+                    </StackPanel>
+                    <Viewbox Height="36" Margin="0,0,12,0">
+                    <Canvas Width="200" Height="160">
+                        <Path Fill="#11252E" Stroke="#25424D" StrokeThickness="2" Data="M100,4 L194,80 L100,156 L6,80 Z"/>
+                        <Path Stroke="#355461" StrokeThickness="4" StrokeLineJoin="Round" Data="M39,80 L100,30 L161,80 L100,130 Z M39,80 H161"/>
+                        <Path Stroke="#508798" StrokeThickness="3" Data="M86,16 L92,56 L109,95 L114,144"/>
+                        <Path Stroke="#56E2C6" StrokeThickness="4" StrokeLineJoin="Round" Data="M100,30 L39,80 H71 M39,80 L100,130"/>
+                        <Path Fill="#56E2C6" Data="M26,80 L39,67 L52,80 L39,93 Z M71,48 L77,42 L83,48 L77,54 Z M71,112 L77,106 L83,112 L77,118 Z"/>
+                        <Path Fill="#FF8291" Data="M148,80 L161,67 L174,80 L161,93 Z M117,48 L123,42 L129,48 L123,54 Z M117,112 L123,106 L129,112 L123,118 Z"/>
+                        <Ellipse Canvas.Left="90" Canvas.Top="70" Width="20" Height="20" Fill="#11252E" Stroke="#D5E9F7" StrokeThickness="3"/>
+                    </Canvas>
+                </Viewbox>
+                    <TextBlock Text="{Binding Map}" Style="{StaticResource Value}" FontSize="24" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding Mode}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                </DockPanel>
+                <TextBlock x:Name="NoPlayer" Text="Personal stats unavailable. Showing available players." Foreground="{StaticResource Muted}" Margin="0,0,0,16"/>
+                <Border x:Name="Personal" Background="#182331" Padding="16" CornerRadius="12">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.75*"/><ColumnDefinition Width="1.1*"/><ColumnDefinition/><ColumnDefinition Width="1.1*"/><ColumnDefinition/>
+                        </Grid.ColumnDefinitions>
+                        <DockPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <ContentControl Width="72" Height="72" Content="{Binding Me}" ContentTemplate="{StaticResource Avatar}"/>
+                            <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Me.Name}" Foreground="{StaticResource Mint}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Me.Name}"/>
+                                <TextBlock Text="{Binding Me.Champion}" Style="{StaticResource Value}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Me.Champion}"/>
+                                <TextBlock Style="{StaticResource Small}" Text="{Binding Me.Level, StringFormat=Level {0}}"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource Small}" Text="K / D / A"/>
+                            <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left">
+                                <TextBlock Style="{StaticResource Value}" Text="{Binding Me.Stats.Line}"/>
+                            </Viewbox>
+                            <TextBlock Style="{StaticResource Small}" Text="{Binding Me.Stats.Ratio}"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource Small}" Text="Creep score"/>
+                            <TextBlock Style="{StaticResource Value}" Text="{Binding Me.Stats.CreepScore}"/>
+                            <TextBlock Style="{StaticResource Small}" Text="{Binding Me.Pace, StringFormat={}{0} CS/min}"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="3" VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource Small}" Text="Kill participation"/>
+                            <TextBlock Style="{StaticResource Value}" Text="{Binding Participation}"/>
+                            <TextBlock Style="{StaticResource Small}" Text="{Binding KillSummary}"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="4" VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource Small}" Text="Current gold"/>
+                            <TextBlock Style="{StaticResource Value}" Text="{Binding Gold}" Foreground="#F8CF7D"/>
+                            <TextBlock Style="{StaticResource Small}" Text="Available to spend"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                <ItemsControl x:Name="ArenaBoard" Visibility="Collapsed" ItemsSource="{Binding Teams}" ItemTemplate="{StaticResource TeamBoard}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                <Grid x:Name="StandardBoard">
+                    <UniformGrid Columns="2" Grid.IsSharedSizeScope="True">
+                        <ContentControl Content="{Binding Blue}" ContentTemplate="{StaticResource LiveTeam}"/>
+                        <ContentControl Content="{Binding Red}" ContentTemplate="{StaticResource LiveTeam}" FlowDirection="RightToLeft"/>
+                    </UniformGrid>
+                    <TextBlock Text="Kills" VerticalAlignment="Top" Margin="0,28,0,0" Foreground="{StaticResource Muted}" HorizontalAlignment="Center"/>
+                    <Rectangle Width="1" Fill="{StaticResource Rule}" Margin="0,76,0,0"/>
+                </Grid>
+                <TextBlock Style="{StaticResource Optional}" Text="{Binding Defenses}" Foreground="#BDD0E4" Margin="0,12,0,0"/>
+                <local:AdviceView x:Name="LiveAdvice" DataContext="{x:Null}" Margin="0,16,0,0"/>
+            </StackPanel>
+        </ScrollViewer>
+        </Grid>
+        <Rectangle Grid.RowSpan="3" Fill="#99070B10" IsHitTestVisible="False" Visibility="{Binding Visibility, ElementName=Settings}"/>
+        <Rectangle Grid.RowSpan="3" Fill="#99070B10" IsHitTestVisible="False" Visibility="{Binding Visibility, ElementName=FindPanel}"/>
+        <Border x:Name="Settings" Grid.RowSpan="2" Style="{StaticResource Card}" Width="512" Padding="20" VerticalAlignment="Top" Margin="0,60,0,0" Visibility="Collapsed">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <DockPanel>
+                    <Button Content="Close" Click="OpenSettings" DockPanel.Dock="Right" Padding="12,4"/>
+                    <TextBlock Text="League settings" Style="{StaticResource Value}"/>
+                </DockPanel>
+                <TextBlock Text="While Rift Live is open" FontWeight="SemiBold" FontSize="18" Margin="0,16,0,4"/>
+                <CheckBox x:Name="PopupSetting" Content="Show the match found popup" IsChecked="True" Margin="0,4"/>
+                <CheckBox x:Name="FocusSetting" Content="Focus Rift Live in champion select" Margin="0,4"/>
+                <CheckBox x:Name="FocusOnLock" Content="Wait until my champion is locked in" Margin="24,4,0,4"
+                          IsEnabled="{Binding IsChecked, ElementName=FocusSetting}"/>
+                <TextBlock Text="After locking in" FontWeight="SemiBold" FontSize="18" Margin="0,16,0,4"/>
+                <CheckBox x:Name="ItemSetting" Content="Refresh automatic Rift Live sets for this champion" Margin="0,4"/>
+                <CheckBox x:Name="RuneSetting" Content="Create and activate a rune page using a free slot" Margin="0,4"/>
+                <CheckBox x:Name="SpellSetting" Content="Replace both summoner spells with the recommended pair" Margin="0,4"/>
+                <TextBlock Text="Flash slot" Foreground="#BDD0E4" Margin="0,8,0,4"/>
+                <ComboBox x:Name="FlashSlot" SelectedIndex="0" AutomationProperties.Name="Flash slot">
+                    <ComboBoxItem Content="Use recommended order"/><ComboBoxItem Content="Left · D"/><ComboBoxItem Content="Right · F"/>
+                </ComboBox>
+                <TextBlock Text="Preferred automatic item set" Foreground="#BDD0E4" Margin="0,8,0,4"/>
+                <ComboBox x:Name="BuildStrategy" SelectedIndex="0" AutomationProperties.Name="Automatic item strategy">
+                    <ComboBoxItem Content="Recommended"/><ComboBoxItem Content="Highest win rate per item group"/>
+                    <ComboBoxItem Content="Pro · same patch and role"/><ComboBoxItem Content="Pro vs a revealed enemy · same patch and role"/>
+                </ComboBox>
+                <TextBlock Text="Post-game share card" FontWeight="SemiBold" FontSize="18" Margin="0,12,0,8"/>
+                <WrapPanel>
+                    <CheckBox x:Name="CardStats" Content="Detailed stats" IsChecked="True" Margin="0,0,16,0"/>
+                    <CheckBox x:Name="CardItems" Content="Items" IsChecked="True" Margin="0,0,16,0"/>
+                    <CheckBox x:Name="CardAugments" Content="Augments" IsChecked="True"/>
+                </WrapPanel>
+                <TextBlock x:Name="SaveHint" Foreground="{StaticResource Muted}" FontSize="14" TextWrapping="Wrap" Margin="0,16,0,0" Text="Saved on this PC for all accounts. Imports start off. Pro items fall back to recommended if no match. Your own sets and rune pages are never deleted."/>
+            </StackPanel>
+            </ScrollViewer>
+        </Border>
+        <Border x:Name="FindPanel" Grid.RowSpan="2" Visibility="Collapsed" Style="{StaticResource Card}" Padding="16" Width="512" VerticalAlignment="Top" Margin="0,60,0,0">
+            <StackPanel>
+                <TextBlock Text="Search League" Style="{StaticResource Value}"/>
+                <TextBox x:Name="Find" AutomationProperties.Name="Search profiles, champions, items and runes" Margin="0,12" TextChanged="FindChanged"/>
+                <TextBlock Text="Champion, item, rune or Riot ID (Name#Tag) · Esc to close" Style="{StaticResource Small}"/>
+                <ListBox x:Name="Hits" DisplayMemberPath="Label" Background="#101824" BorderThickness="0" Margin="0,12,0,0" MaxHeight="220" MouseDoubleClick="OpenHit" AutomationProperties.Name="Search results"/>
+            </StackPanel>
+        </Border>
+        <TextBlock Grid.Row="2" Margin="24,0" VerticalAlignment="Center" Style="{StaticResource Small}"
+                   Text="Rift Live is an independent app and is not endorsed by Riot Games."/>
+        </Grid>
+    </DockPanel>
+</Window>

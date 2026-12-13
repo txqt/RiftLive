@@ -1,0 +1,119 @@
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using RiftLive;
+
+static class PlayChecks
+{
+    static void Check(bool condition)
+    {
+        if (!condition) throw new Exception("Play check failed");
+    }
+
+    public static void Run(MainWindow window, Action<string, int, int> render)
+    {
+        var mock = new Fake();
+        using var http = new HttpClient(mock) { BaseAddress = new Uri("https://127.0.0.1:9999/") };
+        var api = new LeagueClient(http);
+        ((RadioButton)window.FindName("PlayTab")).IsChecked = true;
+        var pane = (PlayPane)window.FindName("Play");
+        var groups = (ListBox)pane.FindName("Groups");
+        var modes = (ListBox)pane.FindName("Modes");
+        Button Button(string name) => (Button)pane.FindName(name);
+        void Click(string name)
+        {
+            Check(Button(name).IsEnabled);
+            Button(name).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+        }
+        void Poll(string phase) => pane.Poll(api, mock.Phase = phase, default).GetAwaiter().GetResult();
+        render("play-offline", 1104, 729);
+        Check(!Button("Create").IsEnabled && !Button("Find").IsEnabled);
+        Poll("None");
+        Check(groups.Items.Count == 3 && modes.Items.Count == 1);
+        groups.SelectedIndex = 1;
+        Check(modes.Items.Count == 2);
+        modes.SelectedIndex = 1;
+        Check(((PlayQueue)modes.SelectedItem).Id == 2400 && mock.Writes.Count == 0);
+        render("play-modes", 1104, 729);
+        groups.SelectedIndex = 0;
+        Click("Create");
+        Check(mock.Writes.Single() == "POST /lol-lobby/v2/lobby" && mock.Body.GetProperty("queueId").GetInt32() == 420);
+        Poll("Lobby");
+        Check(!Button("Create").IsEnabled && !Button("Find").IsEnabled);
+        var first = (ComboBox)pane.FindName("First");
+        var second = (ComboBox)pane.FindName("Second");
+        first.SelectedValue = second.SelectedValue = "MIDDLE";
+        Check(!Button("Apply").IsEnabled);
+        second.SelectedValue = "JUNGLE";
+        Poll("Lobby");
+        render("play-positions", 944, 521);
+        Click("Apply");
+        Check(mock.Writes.Last() == "PUT /lol-lobby/v2/lobby/members/localMember/position-preferences" &&
+              mock.Body.GetProperty("firstPreference").GetString() == "MIDDLE" && mock.Body.GetProperty("secondPreference").GetString() == "JUNGLE");
+        mock.Party = mock.Party with { CanStartActivity = true, LocalMember = new(5, true, "MIDDLE", "JUNGLE") };
+        Poll("Lobby");
+        Check(Button("Find").IsEnabled && !Button("Apply").IsEnabled);
+        mock.Party = mock.Party with { PartyId = "other" };
+        Click("Find");
+        Check(mock.Writes.Count == 2);
+        Poll("Lobby");
+        Click("Find");
+        Check(mock.Writes.Last() == "POST /lol-lobby/v2/lobby/matchmaking/search");
+        Poll("Matchmaking");
+        Check(!Button("Leave").IsEnabled && !Button("Find").IsEnabled);
+        mock.Phase = "ReadyCheck";
+        Click("Cancel");
+        Check(mock.Writes.Count == 3);
+        Poll("Matchmaking");
+        Click("Cancel");
+        Check(mock.Writes.Last() == "DELETE /lol-lobby/v2/lobby/matchmaking/search");
+        Poll("Lobby");
+        Click("Leave");
+        Check(mock.Writes.Last() == "DELETE /lol-lobby/v2/lobby" && mock.Writes.Count == 5);
+        Poll("None");
+        mock.Phase = "Lobby";
+        Click("Create");
+        Check(mock.Writes.Count == 5);
+        pane.Poll(null, "", default).GetAwaiter().GetResult();
+        Check(!Button("Create").IsEnabled && !Button("Leave").IsEnabled);
+        Console.WriteLine("Play modes, lobby, positions, matchmaking and stale-state checks passed.");
+    }
+
+    class Fake : HttpMessageHandler
+    {
+        public string Phase = "None";
+        public Lobby Party = new("party", new(420, true, false, false), new(5, true, "", ""), false);
+        public List<string> Writes = [];
+        public JsonElement Body;
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        {
+            var path = request.RequestUri.AbsolutePath;
+            if (request.Method != HttpMethod.Get)
+            {
+                Writes.Add($"{request.Method} {path}");
+                if (request.Content != null) Body = await request.Content.ReadFromJsonAsync<JsonElement>(token);
+                return new HttpResponseMessage(HttpStatusCode.NoContent);
+            }
+            object data = path switch
+            {
+                "/lol-gameflow/v1/gameflow-phase" => Phase,
+                "/lol-lobby/v2/lobby" => Party,
+                "/lol-game-queues/v1/queues" => new PlayQueue[]
+                {
+                    new(400, "Unavailable", "kSummonersRift", false, true, "Available"),
+                    new(420, "Ranked Solo/Duo", "kSummonersRift", true, true, "Available"),
+                    new(440, "Hidden", "kSummonersRift", true, false, "Available"),
+                    new(450, "ARAM", "kARAM", true, true, "Available"),
+                    new(480, "Closed", "kSummonersRift", true, true, "Closed"),
+                    new(2400, "ARAM Mayhem", "kARAM", true, true, "Available"),
+                    new(4310, "Classic", "kJade", true, true, "Available")
+                },
+                _ => throw new Exception("Unexpected lobby read")
+            };
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(data) };
+        }
+    }
+}

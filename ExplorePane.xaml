@@ -1,0 +1,61 @@
+<UserControl x:Class="RiftLive.ExplorePane" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Foreground="#F2F6FD">
+    <Grid Margin="24,16,24,0" MaxWidth="1400">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="240"/><ColumnDefinition/></Grid.ColumnDefinitions>
+        <Border Style="{DynamicResource Card}" Padding="12">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="Explore League" Style="{DynamicResource Value}" Margin="8,4,0,12"/>
+                <ListBox x:Name="Sections" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="League topics"/>
+            </DockPanel>
+        </Border>
+        <Border Grid.Column="1" Margin="16,0,0,0" Style="{DynamicResource Card}" Padding="16">
+            <Grid>
+            <DockPanel x:Name="Browser">
+                <StackPanel DockPanel.Dock="Top">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" x:Name="Open" Content="Open source ↗" Click="OpenPage" Padding="12,0" Height="36" Margin="12,0,0,0"/>
+                        <Button DockPanel.Dock="Right" x:Name="Read" Visibility="Collapsed" Content="Read article" Click="OpenArticle" Padding="12,0" Margin="12,0,0,0"/>
+                        <TextBox x:Name="Search" AutomationProperties.Name="Filter section"/>
+                    </DockPanel>
+                    <TextBlock x:Name="Summary" Foreground="#BDD0E4" TextWrapping="Wrap" Margin="0,12"/>
+                    <TextBlock x:Name="Columns" Style="{DynamicResource Optional}" Foreground="{DynamicResource Mint}" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                </StackPanel>
+                <StackPanel x:Name="Editor" DockPanel.Dock="Bottom" Visibility="Collapsed" Margin="0,12,0,0">
+                    <WrapPanel>
+                        <Button Content="−" AutomationProperties.Name="Remove point" Click="Decrease" Padding="16,8"/>
+                        <Button Content="+" AutomationProperties.Name="Assign point" Click="Increase" Padding="16,8" Margin="8,0,12,0"/>
+                        <Button Content="Reset" Click="Reset" Padding="12,8"/>
+                        <Button Content="Copy page" Style="{DynamicResource PrimaryButton}" Click="Copy" Padding="12,8" Margin="8,0"/>
+                        <Button Content="Save" Click="Preset" Padding="12,8" Margin="0,0,8,0"/>
+                        <Button Content="Load" x:Name="RestorePlan" Click="Preset" Padding="12,8" Margin="0,0,8,0"/>
+                        <TextBlock x:Name="Total" VerticalAlignment="Center" Foreground="{DynamicResource Mint}"/>
+                    </WrapPanel>
+                    <TextBlock x:Name="PageText" Margin="0,8,0,0" TextWrapping="Wrap" MaxHeight="84" Foreground="#BDD0E4"/>
+                    <TextBlock Text="Local presets only. Rift Live requires full points in prerequisite masteries. Apply in League." Style="{DynamicResource Small}"/>
+                </StackPanel>
+                <ListBox x:Name="Lines" AutomationProperties.Name="Section results" Background="#101824" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" MouseDoubleClick="OpenArticle" KeyDown="ReadArticle">
+                    <ListBox.ItemTemplate><DataTemplate>
+                        <Grid Margin="0,4">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="1.05*"/><ColumnDefinition Width="1.5*"/></Grid.ColumnDefinitions>
+                            <DockPanel>
+                                <ItemsControl ItemsSource="{Binding Champions}" Style="{DynamicResource IconRow}" Margin="0,0,4,0"/>
+                                <TextBlock Text="{Binding Name}" TextWrapping="Wrap" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <TextBlock Grid.Column="1" Text="{Binding Detail}" TextWrapping="Wrap" Margin="16,0,0,0" Foreground="#BDD0E4"/>
+                        </Grid>
+                    </DataTemplate></ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+            <DockPanel x:Name="Reader" Visibility="Collapsed">
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                    <Button x:Name="BackButton" Content="Back to list" Click="Back" Padding="12,0" Height="36"/>
+                    <Button DockPanel.Dock="Right" Content="Open original ↗" Click="OpenPage" Padding="12,0" Margin="12,0,0,0"/>
+                    <ComboBox x:Name="Contents" AutomationProperties.Name="Article contents" Margin="12,0,0,0" DisplayMemberPath="Text" SelectionChanged="Jump"/>
+                </DockPanel>
+                <ScrollViewer x:Name="ArticleScroll" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Article">
+                    <StackPanel x:Name="ArticleBody" MaxWidth="800" Margin="4,4,12,16"/>
+                </ScrollViewer>
+            </DockPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>
