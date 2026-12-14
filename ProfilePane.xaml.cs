@@ -28,6 +28,32 @@ public partial class ProfilePane : UserControl
         IsVisibleChanged += (_, _) => { if (IsVisible && !external) LoadMine(); };
     }
 
+    void OpenMatchDetails(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: RecentGame { Source: { } result } }) return;
+        Details.DataContext = result;
+        Report.Visibility = Visibility.Collapsed;
+        Details.Visibility = Visibility.Visible;
+        Details.ScrollToTop();
+        if (result.Game.Participants.Any(p => p.Stats.AugmentIds.Any())) _ = NameAugments(result);
+    }
+
+    void Back(object sender, RoutedEventArgs e)
+    {
+        Details.Visibility = Visibility.Collapsed;
+        Report.Visibility = Visibility.Visible;
+    }
+
+    async Task NameAugments(Result result)
+    {
+        try
+        {
+            var names = await Meta.AugmentNames(result.Game.QueueId, closing.Token);
+            if (names.Count > 0 && ReferenceEquals(Details.DataContext, result)) Details.DataContext = result.NamedAugments(names);
+        }
+        catch (Exception ex) when (AdviceView.Unavailable(ex)) { }
+    }
+
     LeagueClient? local;
     bool external;
     int version;

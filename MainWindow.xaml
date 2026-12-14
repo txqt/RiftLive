@@ -421,7 +421,8 @@
                                         <Border x:Name="Marker" Width="4" Margin="0,0,12,0" CornerRadius="2"/>
                                         <ContentControl Width="36" Height="36" Content="{Binding}" ContentTemplate="{StaticResource Avatar}"/>
                                         <StackPanel Margin="12,0,0,0">
-                                            <TextBlock x:Name="PlayerName" Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" ToolTip="{Binding Name}"/>
+                                            <TextBlock x:Name="PlayerName" Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"
+                                                       Cursor="Hand" MouseLeftButtonUp="CopyName" ToolTip="{Binding CopyName, StringFormat=Click to copy {0}}"/>
                                             <TextBlock Style="{StaticResource Small}"><Run Text="{Binding Champion, Mode=OneWay}"/> · Lv <Run Text="{Binding Level, Mode=OneWay}"/></TextBlock>
                                             <TextBlock Style="{StaticResource Optional}" FontSize="13" Text="{Binding Detail}" Foreground="#BDD0E4" TextTrimming="CharacterEllipsis" ToolTip="{Binding Detail}"/>
                                         </StackPanel>

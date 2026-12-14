@@ -131,7 +131,8 @@ public partial class AdviceView : UserControl
         Sort.Visibility = Visibility.Collapsed;
         Cards.ItemsSource = null;
         Runes.ItemsSource = null;
-        Header.Text = Source.Text = Extra.Text = "";
+        Header.Text = Source.Text = "";
+        AugmentChips.ItemsSource = null;
     }
 
     public void Show(Advice data)
@@ -153,7 +154,7 @@ public partial class AdviceView : UserControl
         Cards.ItemsSource = rows.ToArray();
         Source.Text = data.Source + (data.Rows.Any(r => r.Win != null) ? "  ·  Pick % / games / win %" : "  ·  No rates published");
         Runes.ItemsSource = data.Perks.Length == 9 ? Loadout.Icons(data.Perks.Take(6).Select(id => $"r{id}")) : null;
-        Extra.Text = data.Augments.Length == 0 ? "" : "Augments   " + string.Join("  ·  ", data.Augments);
+        AugmentChips.ItemsSource = Augment.Named(data.Augments);
     }
 
     void SortChanged(object sender, SelectionChangedEventArgs e) => LoadSelection();
@@ -173,7 +174,7 @@ public partial class AdviceView : UserControl
         if (selection < Ranked) { UpdateRows(); return; }
         Cards.ItemsSource = null;
         Runes.ItemsSource = null;
-        Extra.Text = "";
+        AugmentChips.ItemsSource = null;
         if (selection is Otp or MasterPlus && (data.Mode != "ranked" || data.Lane == ""))
         {
             Source.Text = "Choose a Ranked champion with a known role.";

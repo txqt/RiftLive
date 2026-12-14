@@ -31,6 +31,22 @@ class Program
     static void Run(string[] args)
     {
         var app = new App();
+        if (args.Contains("--ocr-file"))
+        {
+            var path = args[Array.IndexOf(args, "--ocr-file") + 1];
+            var decoder = new System.Windows.Media.Imaging.PngBitmapDecoder(new Uri(Path.GetFullPath(path)),
+                BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+            var image = decoder.Frames[0];
+            var lines = AugmentReader.Lines(image, 1, default).GetAwaiter().GetResult();
+            foreach (var line in lines.OrderBy(l => l.Bounds.Y))
+            {
+                var (best, distance) = AugmentReader.Nearest(line.Text);
+                Console.WriteLine($"{line.Bounds.X,4:0},{line.Bounds.Y,4:0} {line.Bounds.Width,4:0}x{line.Bounds.Height,2:0}  {line.Text}   [nearest {best?.Name} d={distance}]".TrimEnd());
+            }
+            foreach (var card in AugmentReader.Recognize(image, 1, default).GetAwaiter().GetResult())
+                Console.WriteLine($"CARD {card.Augment.Name} / {card.Augment.Vietnamese} at {card.Bounds.X:0},{card.Bounds.Y:0}");
+            return;
+        }
         if (args.Contains("--reader-offline"))
         {
             // Isolate the failure to this test process, before the public client is used.
@@ -357,6 +373,77 @@ class Program
                 Thread.Sleep(ended ? 3000 : 1000);
             }
             Console.WriteLine($"{DateTimeOffset.Now:O} Observation ended. Phase changed: {ended}. Snapshot: {last != null}. No verified official result observed.");
+            return;
+        }
+        if (args.Contains("--augment-probe"))
+        {
+            using var cert = System.Security.Cryptography.X509Certificates.X509Certificate2.CreateFromPem(App.Read("riotgames.pem"));
+            using var live = LeagueClient.LocalHttp(cert);
+            live.Timeout = TimeSpan.FromSeconds(5);
+            using var stop = new CancellationTokenSource();
+            Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
+            async Task Probe()
+            {
+                Console.WriteLine($"{DateTimeOffset.Now:O} Augment probe: reading the local Live Client API until Ctrl+C. Play a Mayhem or Arena game and watch the augment choice.");
+                var last = new Dictionary<string, string>();
+                int failures = 0;
+                while (!stop.IsCancellationRequested)
+                {
+                    try
+                    {
+                        using var response = await live.GetAsync("https://127.0.0.1:2999/liveclientdata/allgamedata", stop.Token);
+                        if (response.StatusCode == HttpStatusCode.NotFound)
+                        {
+                            if (failures++ % 10 == 0) Console.WriteLine($"{DateTimeOffset.Now:O} No live game yet (HTTP 404). Waiting.");
+                            await Task.Delay(2000, stop.Token);
+                            continue;
+                        }
+                        response.EnsureSuccessStatusCode();
+                        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(stop.Token));
+                        failures = 0;
+                        var now = new Dictionary<string, string>();
+                        void Walk(JsonElement element, string path)
+                        {
+                            if (element.ValueKind == JsonValueKind.Object)
+                                foreach (var property in element.EnumerateObject())
+                                    Walk(property.Value, path == "" ? property.Name : path + "." + property.Name);
+                            else if (element.ValueKind == JsonValueKind.Array)
+                            {
+                                int index = 0;
+                                foreach (var item in element.EnumerateArray()) Walk(item, $"{path}[{index++}]");
+                            }
+                            else if (path.Contains("augment", StringComparison.OrdinalIgnoreCase))
+                                now[path] = element.ToString();
+                        }
+                        Walk(doc.RootElement, "");
+                        var root = doc.RootElement;
+                        string Context()
+                        {
+                            var active = root.TryGetProperty("activePlayer", out var player) ? player : default;
+                            var game = root.TryGetProperty("gameData", out var data) ? data : default;
+                            var time = game.ValueKind == JsonValueKind.Object && game.TryGetProperty("gameTime", out var t) ? t.GetDouble() : 0;
+                            var level = active.ValueKind == JsonValueKind.Object && active.TryGetProperty("level", out var l) ? l.GetInt32() : 0;
+                            var gold = active.ValueKind == JsonValueKind.Object && active.TryGetProperty("currentGold", out var g) ? g.GetDouble() : 0;
+                            return $"t={(int)time}s level={level} gold={(int)gold}";
+                        }
+                        foreach (var (key, value) in now)
+                            if (!last.TryGetValue(key, out var old) || old != value)
+                                Console.WriteLine($"{DateTimeOffset.Now:O} {Context()} {key} = {value}  (before: {old ?? "none"})");
+                        foreach (var key in last.Keys.Except(now.Keys))
+                            Console.WriteLine($"{DateTimeOffset.Now:O} {Context()} {key} disappeared");
+                        last = now;
+                    }
+                    catch (OperationCanceledException) when (stop.IsCancellationRequested) { break; }
+                    catch (Exception ex) when (ex is HttpRequestException or JsonException or IOException)
+                    {
+                        Console.WriteLine($"{DateTimeOffset.Now:O} Live read failed: {ex.Message}");
+                    }
+                    await Task.Delay(1000, stop.Token);
+                }
+                Console.WriteLine($"{DateTimeOffset.Now:O} Augment probe stopped. Last augment fields: {string.Join(", ", last.Keys)}");
+            }
+            try { Probe().GetAwaiter().GetResult(); }
+            catch (OperationCanceledException) { }
             return;
         }
         if (args.Contains("--live-read"))

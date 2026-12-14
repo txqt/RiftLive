@@ -23,6 +23,8 @@ public record Player(string Name, string Champion, int Level, Scores Stats, doub
 {
     public string Pace => Minutes > 0 ? (Stats.CreepScore / Minutes).ToString("0.0") : "—";
     public bool IsBot { get; init; }
+    public string FullName { get; init; } = "";
+    public string CopyName => FullName.Contains('#') ? FullName : Name;
     public string Detail { get; init; } = "";
     public int ChampionId { get; init; }
     public string Initial => Champion[..1];
@@ -99,7 +101,7 @@ public record Match(string Map, string Mode, string Clock, Team[] Teams, Player?
         Player Row(Entry p) => new(p.Name ?? "Unknown player", p.ChampionName, p.Level, p.Scores,
             seconds / 60, Portraits.Get(p.RawChampionName, p.ChampionName), p == mine)
         {
-            ChampionId = Champion(p), IsBot = p.IsBot
+            ChampionId = Champion(p), IsBot = p.IsBot, FullName = p.FullId ?? p.SummonerName ?? ""
         };
         Team[] teams;
         if (arena)

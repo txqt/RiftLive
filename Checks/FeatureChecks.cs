@@ -4,7 +4,10 @@ using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using RiftLive;
 
 static class FeatureChecks
@@ -17,6 +20,69 @@ static class FeatureChecks
     public static void Run(MainWindow window, Action<string, int, int> render)
     {
         Check(Meta.ModeFor(480) == "ranked" && Meta.ModeFor(710) == "ranked" && Meta.ModeFor(1750) == "arena", "Queue guides");
+        var overlayMatch = Match.Parse(App.Read("demo.json"));
+        Check(overlayMatch.Teams.SelectMany(t => t.Players).Any(p => p.CopyName.Contains('#')), "Player names copy the Riot ID tag");
+        var overlayFit = Overlay.Fit(100, 50, 1920, 1080, 1.5);
+        Check(overlayFit.Left == 100 / 1.5 && overlayFit.Width == 1280 && overlayFit.Height == 720,
+            "Overlay should follow the game window at its DPI");
+        var nextAdvice = new Advice(1, "ranked", "16.24", [new Recommendation("Core", ["3089", "3020"], [], "", "", null)], [], []);
+        Check(LiveTips.NextItem(nextAdvice, [3089])?.Id == "3020" && LiveTips.NextItem(nextAdvice, [3089, 3020]) == null
+            && LiveTips.NextItem(null, []) == null, "Next item skips owned items");
+        var enemy = new Match("Summoner's Rift", "Classic", "10:00", [new Team("Blue team", "#75B6FF", []),
+            new Team("Red team", "#FF8291", [new Player("Enemy", "Ahri", 10, new Scores(8, 1, 4, 100), 20, null, false) { ChampionId = 103 }])],
+            null, "500");
+        Check(LiveTips.EnemySummary(enemy).Contains("Ahri 8/1/4"), "Enemy summary names the fed enemy");
+        Console.WriteLine("Overlay: DPI-scaled game window placement, next item and enemy summary.");
+        var ratingGame = new FinishedGame(1, 420, "CLASSIC", 1800, [
+            new FinishedPlayer(1, 103, 100, new Totals(true, 12, 2, 8, 15000, 200, 10, 30000, 20000, 9000, 1000, 12000, 0, 500, 40, 0, 0, 0, 0, 0, 0, 0)),
+            new FinishedPlayer(2, 105, 100, new Totals(true, 2, 8, 6, 9000, 100, 5, 12000, 8000, 4000, 0, 15000, 0, 0, 20, 0, 0, 0, 0, 0, 0, 0)),
+            new FinishedPlayer(3, 34, 200, new Totals(false, 9, 4, 3, 13000, 180, 8, 26000, 3000, 23000, 0, 11000, 0, 0, 30, 0, 0, 0, 0, 0, 0, 0)),
+            new FinishedPlayer(4, 99, 200, new Totals(false, 1, 7, 2, 8000, 80, 2, 9000, 6000, 3000, 0, 14000, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0))]);
+        var rating = Ratings.Labels(ratingGame);
+        Check(rating[1] == "MVP" && rating[3] == "SVP" && rating.Count == 4 && rating.Values.Distinct().Count() == 4,
+            "MVP/SVP and top ranking");
+        Console.WriteLine("Ratings: MVP on the winning side, SVP on the losing side, remaining players numbered.");
+
+        Check(Augment.All.Length >= 500 && Augment.All.All(a => a.Name != "" && a.Rarity != ""), "Augment data");
+        Check(Augment.Find(1205) is { Rarity: "Silver", Vietnamese: "THÍCH ỨNG" } && Augment.Named(["ADAPt"]).Single().Color == "#C0C8D4",
+            "Augment rarity and chip color");
+        Check(Augment.Named(["not a real augment"]).Single() is { Id: 0, Rarity: "", Name: "not a real augment" },
+            "Unknown augment name should be kept as text");
+        Console.WriteLine($"Augments: {Augment.All.Length} names with rarity; unknown names fall back to text.");
+        var mayhem = MayhemAugment.Parse("""
+            {"top":{"kPrismatic":[{"id":1054,"g":500,"wr":0.52,"pick":0.05,"score":0.03}],"kSilver":[{"id":1205,"g":400,"wr":0.49,"pick":0.02,"score":0.01},{"id":99999,"g":50,"wr":0.9,"pick":0.1,"score":0.09}]}}
+            """);
+        Check(mayhem.Length == 2 && mayhem[0].Rarity == "Prismatic" && mayhem[1].Name == "ADAPt" &&
+            mayhem[1].Line.Contains("49.0% win"), "Mayhem augment picks ranked by score, thin samples dropped");
+        var pool = Enumerable.Range(1, 10).Select(i => new MayhemAugment(i, "Gold", 100, 0.5, 0.1, i / 10.0)).ToArray();
+        Check(pool[9].Grade(pool) == "S" && pool[4].Grade(pool) == "B" && pool[0].Grade(pool) == "D" &&
+            new MayhemAugment(99, "Gold", 1, 0, 0, 0).Grade([]) == "?", "Absolute augment grade from the champion pool");
+        var ocrRows = AugmentReader.SameRow([
+            new(Augment.All[0], new Rect(500, 432, 100, 19)),
+            new(Augment.All[1], new Rect(800, 434, 100, 19)),
+            new(Augment.All[2], new Rect(693, 475, 200, 22)),
+            new(Augment.All[3], new Rect(624, 638, 600, 24))]);
+        Check(ocrRows.Length == 2 && ocrRows.All(r => r.Bounds.Y < 440), "OCR row filter drops stray matches");
+        Console.WriteLine("ARAM Mayhem: augment picks ranked, low-sample augments dropped; absolute grades; stray OCR rows dropped.");
+        Check(AugmentReader.Match("ADAPt")?.Name == "ADAPt" && AugmentReader.Match("THÍCH ỨNG")?.Id == 1205 && AugmentReader.Match("Master of Duality")?.Name == "Master of Duality"
+            && AugmentReader.Match("qqqq zzzz") == null, "OCR augment names matched, nonsense rejected");
+        var canvas = new Grid { Width = 1280, Height = 720, Background = Brushes.Black };
+        canvas.Children.Add(new TextBlock
+        {
+            Text = "Master of Duality", FontSize = 28, Foreground = Brushes.White,
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+        });
+        canvas.Measure(new Size(1280, 720));
+        canvas.Arrange(new Rect(0, 0, 1280, 720));
+        var rendered = new RenderTargetBitmap(1280, 720, 96, 96, PixelFormats.Pbgra32);
+        rendered.Render(canvas);
+        rendered.Freeze();
+        var recognized = AugmentReader.Recognize(rendered, 1, default).GetAwaiter().GetResult();
+        Check(recognized.Any(r => r.Augment.Name == "Master of Duality"), "OCR reads a rendered augment name");
+        Console.WriteLine($"OCR pipeline: rendered card read as {string.Join(", ", recognized.Select(r => r.Augment.Name))}.");
+        var ocrEngine = Windows.Media.Ocr.OcrEngine.TryCreateFromUserProfileLanguages();
+        Console.WriteLine("Windows OCR: " + (ocrEngine == null ? "unavailable" : ocrEngine.RecognizerLanguage.LanguageTag +
+            ", max " + Windows.Media.Ocr.OcrEngine.MaxImageDimension + " px"));
         var data = JsonNode.Parse(App.Read("demo.json"));
         data["gameData"]["gameMode"] = "PRACTICETOOL";
         var practicePlayers = data["allPlayers"].AsArray();

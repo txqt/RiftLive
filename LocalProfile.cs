@@ -80,15 +80,17 @@ public static class LocalProfile
         {
             var g = r.Game;
             if (r.Me.Stats.Win == null || g.GameCreation is <= 0 or > 253402300799999) continue;
+            var labels = Ratings.Labels(g);
             var players = g.Participants.OrderBy(g.Squad).Select(p => new Participant("", p.Champion?.Name ?? $"Champion {p.ChampionId}",
                 p.Stats.Win == true, p.Stats.Kills, p.Stats.Deaths, p.Stats.Assists, p.Stats.TotalMinionsKilled,
                 p.Stats.NeutralMinionsKilled, p.Stats.GoldEarned, g.Arena ? 0 : p.TeamId, null, null, p.Stats.TotalDamageDealtToChampions)
             {
                 PlayerSubteamId = p.Stats.PlayerSubteamId, SubteamPlacement = p.Stats.SubteamPlacement,
-                LocalLabel = p.Badge != "" ? "Local " + p.Badge : p.ParticipantId == r.Me.ParticipantId ? "You" : "Player"
+                LocalLabel = p.Badge != "" ? "Local " + p.Badge : p.ParticipantId == r.Me.ParticipantId ? "You" : "Player",
+                Rank = labels.GetValueOrDefault(p.ParticipantId, "")
             }).ToArray();
             games.Add(new(r.Me.Champion?.Name ?? $"Champion {r.Me.ChampionId}", r.Me.Stats.Win.Value, g.Mode,
-                DateTimeOffset.FromUnixTimeMilliseconds(g.GameCreation), g.GameDuration, r.Me.Stats.Score, r.Me.Stats.GoldEarned, players));
+                DateTimeOffset.FromUnixTimeMilliseconds(g.GameCreation), g.GameDuration, r.Me.Stats.Score, r.Me.Stats.GoldEarned, players) { Source = r });
         }
         return new(id, "League Client", user.SummonerLevel, Find("RANKED_SOLO_5x5"), Find("RANKED_FLEX_SR"),
             games, messages.Count == 0 ? null : string.Join(" ", messages)) { Lp = lp };

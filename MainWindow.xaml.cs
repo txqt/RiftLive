@@ -23,6 +23,7 @@ public class App : Application
 public partial class MainWindow : Window
 {
     readonly CancellationTokenSource stop = new();
+    readonly Overlay overlay;
     MatchTracker tracker = new();
     bool preview;
     string waitingMessage = DefaultMessage;
@@ -31,6 +32,7 @@ public partial class MainWindow : Window
     public MainWindow(string? preferences = null)
     {
         InitializeComponent();
+        overlay = new Overlay(this);
         Waiting.DataContext = Match.Parse(App.Read("demo.json"));
         PreviewKeyDown += FindKey;
         foreach (var (setting, original) in new[] { (FocusSetting, Draft.FocusDraft), (ItemSetting, Draft.AutoItems),
@@ -88,6 +90,7 @@ public partial class MainWindow : Window
         ContentRendered += Start;
         Closed += (_, _) =>
         {
+            overlay.Close();
             stop.Cancel();
             phaseWork?.Cancel();
             LiveAdvice.Clear();
@@ -242,6 +245,7 @@ public partial class MainWindow : Window
         phaseWork?.Dispose();
         phaseWork = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
         var token = phaseWork.Token;
+        if (phase != "InProgress") overlay.Update(null);
         if (connected != api) ResetSession(api);
         var history = Draft.History!;
         if (phase != "InProgress")
@@ -318,9 +322,15 @@ public partial class MainWindow : Window
         {
             liveGuide = (game.GameId, me.ChampionId);
             var mode = Meta.ModeFor(game.QueueId);
-            _ = LiveAdvice.Load(me.ChampionId, mode, "", stop.Token, game.QueueId);
+            _ = LoadGuide(me.ChampionId, mode, game.QueueId);
         }
         return match with { GameId = game.GameId, Mode = Meta.BotLabel(game.QueueId) ?? match.Mode, Teams = match.Teams.Select(Fill).ToArray() };
+    }
+
+    async Task LoadGuide(int champion, string? mode, int queue)
+    {
+        var advice = await LiveAdvice.Load(champion, mode, "", stop.Token, queue);
+        if (!stop.IsCancellationRequested) overlay.ShowAdvice(advice);
     }
 
     string Details(Roster game, int id, string? detail) => string.Join(" · ", new[] { detail,
@@ -355,6 +365,13 @@ public partial class MainWindow : Window
             if (ReferenceEquals(Recent.SelectedItem, selected) && Draft.History == history) SupportText.Text = report;
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+    }
+
+    void CopyName(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: Player player }) return;
+        try { Clipboard.SetText(player.CopyName); }
+        catch (System.Runtime.InteropServices.COMException) { }
     }
 
     void ShowPendingSnapshot()
@@ -417,6 +434,7 @@ public partial class MainWindow : Window
         if (match != null && !demo && (preview || DataContext == null) && DraftTab.IsChecked == true) LiveTab.IsChecked = true;
         preview = demo;
         DataContext = match;
+        overlay.Update(demo ? null : match);
         bool loading = match == null && roster is { GameId: > 0, Teams.Length: > 0 };
         Loading.Visibility = loading ? Visibility.Visible : Visibility.Collapsed;
         Waiting.Visibility = match == null && !loading ? Visibility.Visible : Visibility.Collapsed;

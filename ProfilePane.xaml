@@ -3,6 +3,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Foreground="#F2F6FD">
     <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="VisibleIfTrue"/>
         <Style TargetType="Expander">
             <Setter Property="Template">
                 <Setter.Value>
@@ -110,6 +111,48 @@
                 </ItemsControl>
             </StackPanel>
         </ScrollViewer>
+        <ScrollViewer x:Name="Details" Grid.Row="3" Margin="0,16,0,0" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+            <StackPanel Margin="0,0,8,4">
+                <Button Content="← Back" Click="Back" HorizontalAlignment="Left" Padding="10,3" Margin="0,0,0,12"/>
+                <Border Style="{DynamicResource Card}" Padding="16">
+                    <StackPanel>
+                        <TextBlock Text="{Binding Title}" FontSize="18" Foreground="{DynamicResource Mint}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <DockPanel Margin="0,12,0,0">
+                            <ContentControl Content="{Binding Me.Champion}" ContentTemplate="{DynamicResource Avatar}" Width="52" Height="52" Margin="0,0,16,0"/>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock FontSize="18" FontWeight="SemiBold">
+                                    <Run Text="{Binding Me.Stats.TotalDamageDealtToChampions, Mode=OneWay, StringFormat=N0}"/> damage to champions
+                                </TextBlock>
+                                <TextBlock Text="{Binding Performance}" Foreground="#BDD0E4" TextWrapping="Wrap"/>
+                                <TextBlock Text="{Binding CardScore}" Foreground="#F8CF7D"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <TextBlock Text="{Binding Me.Summary}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Mint}" TextWrapping="Wrap" Margin="0,12,0,0"/>
+                        <TextBlock Text="{Binding Me.Stats.Damage}" Margin="0,10,0,4" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Me.Stats.Misc}" TextWrapping="Wrap" Foreground="#BDD0E4"/>
+                        <TextBlock Text="{Binding LiveStats}" TextWrapping="Wrap" Foreground="#BDD0E4"/>
+                        <TextBlock Text="{Binding Me.Augments}" TextWrapping="Wrap" Foreground="#F8CF7D" Margin="0,6,0,0"/>
+                        <ItemsControl ItemsSource="{Binding Me.Stats.Items}" Margin="0,10,0,0">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate><DataTemplate>
+                                <Image Source="{Binding Portrait}" ToolTip="{Binding Name}" Width="34" Height="34" Margin="0,0,6,0"/>
+                            </DataTemplate></ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+                <ItemsControl ItemsSource="{Binding Sides}" Margin="0,12,0,0">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="0,0,12,12">
+                                <TextBlock Text="{Binding Label}" Foreground="#75B6FF" FontSize="16"/>
+                                <ItemsControl ItemsSource="{Binding Players}" ItemTemplate="{DynamicResource GameRow}"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
         <ScrollViewer x:Name="Report" Grid.Row="3" Margin="0,16,0,0" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
             <StackPanel Margin="0,0,8,4">
                 <Border Style="{DynamicResource Card}" Padding="20,16">
@@ -182,27 +225,9 @@
                                         <TextBlock Text="Gold earned" Style="{StaticResource Note}"/>
                                     </StackPanel>
                                 </Grid>
-                                <Expander Header="Match details" Foreground="#BDD0E4" HorizontalContentAlignment="Stretch" Margin="0,4,0,0">
-                                    <ItemsControl ItemsSource="{Binding Players}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Grid Margin="4">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="104"/><ColumnDefinition Width="1.7*"/><ColumnDefinition/>
-                                                        <ColumnDefinition Width="104"/><ColumnDefinition Width="76"/><ColumnDefinition/><ColumnDefinition/>
-                                                    </Grid.ColumnDefinitions>
-                                                    <TextBlock Text="{Binding Team}" TextWrapping="Wrap"/>
-                                                    <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
-                                                    <TextBlock Grid.Column="2" Text="{Binding ChampionName}" TextTrimming="CharacterEllipsis"/>
-                                                    <TextBlock Grid.Column="3" Text="{Binding Stats.Line}"/>
-                                                    <TextBlock Grid.Column="4" Text="{Binding Stats.CreepScore, StringFormat={}{0} CS}"/>
-                                                    <TextBlock Grid.Column="5" Text="{Binding TotalDamageDealtToChampions, StringFormat={}{0:N0} dmg}"/>
-                                                    <TextBlock Grid.Column="6" Text="{Binding GoldEarned, StringFormat={}{0:N0} gold}" Foreground="#F8CF7D"/>
-                                                </Grid>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </Expander>
+                                <Button Content="Match details" Click="OpenMatchDetails" Tag="{Binding}"
+                                        Visibility="{Binding HasSource, Converter={StaticResource VisibleIfTrue}}"
+                                        HorizontalAlignment="Left" Padding="10,3" Margin="0,6,0,0" Foreground="#BDD0E4"/>
                                 </StackPanel>
                             </Border>
                         </DataTemplate>

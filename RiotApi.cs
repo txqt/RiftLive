@@ -25,6 +25,8 @@ public record RecentGame(string Champion, bool Won, string Queue, DateTimeOffset
     public string Date => Played.LocalDateTime.ToString("MMM d, yyyy · HH:mm", System.Globalization.CultureInfo.InvariantCulture);
     public string Duration => $"{Seconds / 60}:{Seconds % 60:00}";
     public string Pace => Seconds == 0 ? "—" : $"{Stats.CreepScore * 60.0 / Seconds:0.0} CS/min";
+    public Result? Source { get; init; }
+    public bool HasSource => Source != null;
 }
 
 public record Participant(string Puuid, string ChampionName, bool Win, int Kills, int Deaths, int Assists,
@@ -35,6 +37,11 @@ public record Participant(string Puuid, string ChampionName, bool Win, int Kills
     public string? LocalLabel { get; init; }
     public string Name => LocalLabel ?? (string.IsNullOrEmpty(RiotIdGameName) ? "Unknown player" :
         string.IsNullOrEmpty(RiotIdTagline) ? RiotIdGameName : $"{RiotIdGameName}#{RiotIdTagline}");
+    public string Rank { get; init; } = "";
+    public System.Windows.Media.ImageSource? Portrait => Portraits.Get(null, ChampionName);
+    public string Summary => $"{Stats.Line}  ·  {Stats.CreepScore} CS  ·  {TotalDamageDealtToChampions:N0} dmg  ·  {GoldEarned:N0} gold";
+    public string TeamColor => TeamId switch { 100 => "#75B6FF", 200 => "#FF8291", _ => "#ABBBCE" };
+    public string RankColor => Rank switch { "MVP" => "#F8CF7D", "SVP" => "#75B6FF", _ => "#ABBBCE" };
     public int PlayerSubteamId { get; init; }
     public int SubteamPlacement { get; init; }
     public string Team => PlayerSubteamId > 0 ? $"Team {PlayerSubteamId}" + (SubteamPlacement > 0 ? $" · #{SubteamPlacement}" : "") :

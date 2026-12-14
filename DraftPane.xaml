@@ -16,6 +16,12 @@
                 </StackPanel>
             </DockPanel>
         </DataTemplate>
+        <DataTemplate x:Key="BenchRow">
+            <Button Click="Special" Tag="{Binding}" Background="Transparent" BorderThickness="0" Padding="4,2"
+                    Cursor="Hand" HorizontalContentAlignment="Left" ToolTip="Swap to this champion now">
+                <ContentControl Content="{Binding Player}" ContentTemplate="{StaticResource Row}"/>
+            </Button>
+        </DataTemplate>
         <DataTemplate x:Key="SwapRow">
             <DockPanel Margin="0,4">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0">
@@ -54,7 +60,7 @@
                 <DockPanel x:Name="BenchSection" Grid.ColumnSpan="3" Visibility="Collapsed" Margin="0,0,0,12">
                     <TextBlock Text="Bench" Style="{StaticResource Label}" VerticalAlignment="Center" Margin="0,0,16,0"/>
                     <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-                        <ItemsControl x:Name="Bench" ItemTemplate="{StaticResource SwapRow}">
+                        <ItemsControl x:Name="Bench" ItemTemplate="{StaticResource BenchRow}">
                             <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                             <ItemsControl.ItemContainerStyle>
                                 <Style TargetType="ContentPresenter"><Setter Property="Margin" Value="0,0,20,0"/></Style>

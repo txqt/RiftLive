@@ -5,7 +5,7 @@ namespace RiftLive;
 
 public partial class DraftPane
 {
-    record Option(Row Player, string Action, int Target, string Caption, bool Enabled = true)
+    record Option(Row Player, string Action, int Target, string Caption, bool Enabled = true, bool Direct = false)
     {
         public Visibility Visible => Action == "" ? Visibility.Collapsed : Visibility.Visible;
         public Visibility Decline => Action == "accept" ? Visibility.Visible : Visibility.Collapsed;
@@ -115,7 +115,7 @@ public partial class DraftPane
         }
         Update(Allies, s.MyTeam.Select(Ally));
         Update(Bench, (s.BenchChampions ?? []).Where(b => b.ChampionId > 0).Select(b =>
-            new Option(Champion(b.ChampionId), s.OnBench(b.ChampionId) ? "bench" : "", b.ChampionId, "Swap")));
+            new Option(Champion(b.ChampionId), s.OnBench(b.ChampionId) ? "bench" : "", b.ChampionId, "", Direct: true)));
         Update(Offers, s.Offers.Select(id => new Option(Champion(id), "pick", id, "", s.Turn?.Type == "pick")));
         OfferHint.Text = s.Offers.Length == 0 ? "Waiting for your choices from League. Pick in League if they don't appear." :
             "Confirm a card to lock in." + (tiers.Count > 0 && s.Source != "aram-mayhem" ? "   ·   Tiers by OP.GG" : "");
@@ -125,12 +125,13 @@ public partial class DraftPane
     {
         if (sender is not Button { Tag: Option target, IsEnabled: true } button || session is not { Active: true } shown || busy) return;
         var action = button.Content as string == "No" ? "decline" : target.Action;
+        if (action == "") return;
         string prompt = action switch
         {
             "pick" => "Lock in", "request" => "Request a trade for", "accept" => "Accept trade for",
             "cancel" => "Cancel trade for", "decline" => "Decline trade for", _ => "Swap for"
         };
-        if (MessageBox.Show(Window.GetWindow(this), $"{prompt} {target.Player.Title}?", "Rift Live",
+        if (!target.Direct && MessageBox.Show(Window.GetWindow(this), $"{prompt} {target.Player.Title}?", "Rift Live",
             MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         await Run(async api =>
         {
