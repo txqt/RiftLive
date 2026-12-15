@@ -69,6 +69,26 @@ public static partial class Meta
         Web.DefaultRequestHeaders.UserAgent.ParseAdd("RiftLive/1.0");
         Web.DefaultRequestHeaders.AcceptLanguage.ParseAdd("en-US");
     }
+
+    // Public pages change slowly and their hosts rate limit, so recent bodies stay in memory.
+    static readonly Dictionary<string, (DateTime Until, string Body)> Pages = [];
+    static readonly Queue<string> PageOrder = [];
+    const int MaxPages = 32;
+    public static TimeSpan PageLifetime = TimeSpan.FromMinutes(10);
+
+    public static async Task<string> Fetch(string url, CancellationToken token, TimeSpan? ttl = null)
+    {
+        lock (Pages)
+            if (Pages.TryGetValue(url, out var cached) && cached.Until > DateTime.UtcNow) return cached.Body;
+        var body = await Web.GetStringAsync(url, token).ConfigureAwait(false);
+        lock (Pages)
+        {
+            if (!Pages.ContainsKey(url)) PageOrder.Enqueue(url);
+            Pages[url] = (DateTime.UtcNow + (ttl ?? PageLifetime), body);
+            while (Pages.Count > MaxPages && PageOrder.Count > 0) Pages.Remove(PageOrder.Dequeue());
+        }
+        return body;
+    }
     static readonly Dictionary<string, (DateTime Until, Standing[] Data)> Rankings = [];
     static readonly Dictionary<string, (DateTime Until, Advice Data)> Guides = [];
     public static string Label(string mode) => mode switch { "aram-mayhem" => "ARAM Mayhem", "aram" => "ARAM", "arena" => "Arena", "classic" => "League Classic", "urf" => "URF", "aram-mayhem-classic" => "Mayhem Classic-ish", _ => "Ranked" };
@@ -101,7 +121,7 @@ public static partial class Meta
     static async Task<string> Page(string path, CancellationToken token, bool pro = false)
     {
         var url = (pro ? "https://esports.op.gg/" : "https://op.gg/lol/") + path;
-        var html = await Web.GetStringAsync(url, token).ConfigureAwait(false);
+        var html = await Fetch(url, token).ConfigureAwait(false);
         if (!pro && !html.Contains($"rel=\"canonical\" href=\"{url.Split('?')[0]}\"")) throw new FormatException();
         return html.Replace("\\\"", "\"");
     }

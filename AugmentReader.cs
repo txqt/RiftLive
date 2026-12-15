@@ -118,19 +118,29 @@ public static class AugmentReader
         return await Recognize(Capture(left, top, width, height), scale, token);
     }
 
+    // The offer cards' titles sit around the middle of the game window; a narrower band OCRs much faster.
+    public const double BandTop = 0.30, BandHeight = 0.26;
+
     public static async Task<AugmentReading[]> Recognize(BitmapSource image, double scale, CancellationToken token)
     {
-        // The offer cards sit in the middle band; upscale so Windows OCR can read their text.
-        int bandTop = (int)(image.PixelHeight * 0.2);
-        int bandHeight = (int)(image.PixelHeight * 0.45);
-        const double upscale = 3;
+        int bandTop = (int)(image.PixelHeight * BandTop);
+        int bandHeight = (int)(image.PixelHeight * BandHeight);
         var band = new CroppedBitmap(image, new Int32Rect(0, bandTop, image.PixelWidth, bandHeight));
+        return await ReadCards(band, scale, token, bandTop / scale);
+    }
+
+    // Reads card names from a band already cropped to the offer area, upscaled so Windows OCR can read the text.
+    // Bounds are device-independent units relative to the full game window; yOffset is the band top in those units.
+    public static async Task<AugmentReading[]> ReadCards(BitmapSource band, double scale, CancellationToken token, double yOffset = 0, double upscale = 3)
+    {
+        // Read the size before the await: the band bitmap belongs to this thread.
+        double bandWidth = band.PixelWidth;
         var scaled = new TransformedBitmap(band, new ScaleTransform(upscale, upscale));
         var lines = await Lines(scaled, scale * upscale, token);
         return lines
-            .Where(line => line.Bounds.Height >= 14 && line.Bounds.X >= 0.12 * image.PixelWidth / scale
-                && line.Bounds.X <= 0.88 * image.PixelWidth / scale)
-            .Select(line => (Text: line.Text, Bounds: new Rect(line.Bounds.X, line.Bounds.Y + bandTop / scale, line.Bounds.Width, line.Bounds.Height)))
+            .Where(line => line.Bounds.Height >= 14 && line.Bounds.X >= 0.12 * bandWidth / scale
+                && line.Bounds.X <= 0.88 * bandWidth / scale)
+            .Select(line => (Text: line.Text, Bounds: new Rect(line.Bounds.X, line.Bounds.Y + yOffset, line.Bounds.Width, line.Bounds.Height)))
             .Select(line => (Augment: Match(line.Text), line.Bounds))
             .Where(line => line.Augment != null && line.Augment.Id > 0)
             .GroupBy(line => line.Augment!.Id)

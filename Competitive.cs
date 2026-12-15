@@ -13,7 +13,7 @@ public static partial class Meta
 
     public static async Task<string[]> LivePros(string region, CancellationToken token)
     {
-        var html = await Web.GetStringAsync(SpectateUrl(region), token).ConfigureAwait(false);
+        var html = await Fetch(SpectateUrl(region), token).ConfigureAwait(false);
         return ParseLivePros(html, region);
     }
 
@@ -48,11 +48,11 @@ public static partial class Meta
     public static async Task<Recommendation[]> Tournaments(int id, CancellationToken token)
     {
         const string root = "https://gol.gg/champion/";
-        var index = await Web.GetStringAsync(root + "list/season-ALL/split-ALL/tournament-ALL/", token).ConfigureAwait(false);
+        var index = await Fetch(root + "list/season-ALL/split-ALL/tournament-ALL/", token).ConfigureAwait(false);
         var link = All(index, @"title='([^'<>]+(?:'[^'<>]+)?) stats' href='\./champion-stats/(\d+/season-S\d+/split-ALL/tournament-ALL/)'")
             .FirstOrDefault(m => ChampionNumber(WebUtility.HtmlDecode(m.Groups[1].Value)) == id);
         if (link == null) throw new FormatException();
-        var html = await Web.GetStringAsync(root + "champion-matchlist/" + link.Groups[2].Value, token).ConfigureAwait(false);
+        var html = await Fetch(root + "champion-matchlist/" + link.Groups[2].Value, token).ConfigureAwait(false);
         if (ChampionNumber(Plain(Grab(html, @"<title>(.*?) match list"))) != id) throw new FormatException();
         return ParseTournaments(html);
     }

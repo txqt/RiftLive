@@ -384,7 +384,19 @@
                 <StackPanel>
                     <TextBlock Text="{Binding Champion.Name}" FontWeight="SemiBold"/>
                     <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" Foreground="#BDD0E4"/>
-                    <TextBlock Text="{Binding Badge}" Foreground="{StaticResource Mint}" FontWeight="SemiBold"/>
+                    <Border HorizontalAlignment="Left" Margin="0,4,0,0" CornerRadius="4" Padding="6,1" BorderThickness="1"
+                            Background="{Binding BadgeBackground}" BorderBrush="{Binding BadgeColor}">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding BadgeKind}" Value="">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock Text="{Binding Badge}" FontWeight="SemiBold" FontSize="12" Foreground="{Binding BadgeColor}"/>
+                    </Border>
                     <ItemsControl ItemsSource="{Binding Stats.Items}">
                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate><DataTemplate>
@@ -421,7 +433,7 @@
                                         <Border x:Name="Marker" Width="4" Margin="0,0,12,0" CornerRadius="2"/>
                                         <ContentControl Width="36" Height="36" Content="{Binding}" ContentTemplate="{StaticResource Avatar}"/>
                                         <StackPanel Margin="12,0,0,0">
-                                            <TextBlock x:Name="PlayerName" Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"
+                                            <TextBlock x:Name="PlayerName" Text="{Binding CopyName}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"
                                                        Cursor="Hand" MouseLeftButtonUp="CopyName" ToolTip="{Binding CopyName, StringFormat=Click to copy {0}}"/>
                                             <TextBlock Style="{StaticResource Small}"><Run Text="{Binding Champion, Mode=OneWay}"/> · Lv <Run Text="{Binding Level, Mode=OneWay}"/></TextBlock>
                                             <TextBlock Style="{StaticResource Optional}" FontSize="13" Text="{Binding Detail}" Foreground="#BDD0E4" TextTrimming="CharacterEllipsis" ToolTip="{Binding Detail}"/>
@@ -891,6 +903,11 @@
         </Border>
         <TextBlock Grid.Row="2" Margin="24,0" VerticalAlignment="Center" Style="{StaticResource Small}"
                    Text="Rift Live is an independent app and is not endorsed by Riot Games."/>
+        <Border x:Name="ToastPanel" Grid.RowSpan="3" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,72"
+                Background="#E61C2838" BorderBrush="#2A3B52" BorderThickness="1" CornerRadius="8" Padding="14,8"
+                Visibility="Collapsed" IsHitTestVisible="False">
+            <TextBlock x:Name="ToastText" Foreground="#F2F6FD" FontSize="14"/>
+        </Border>
         </Grid>
     </DockPanel>
 </Window>

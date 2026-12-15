@@ -11,7 +11,7 @@
                 CornerRadius="10" Padding="12,8" Width="330" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="16">
             <StackPanel>
                 <DockPanel>
-                    <TextBlock Text="Next" DockPanel.Dock="Left" FontSize="12" Foreground="#ABBBCE" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <TextBlock x:Name="NextLabel" Text="Next" DockPanel.Dock="Left" FontSize="12" Foreground="#ABBBCE" VerticalAlignment="Center" Margin="0,0,8,0"/>
                     <ItemsControl x:Name="NextIcons" Style="{DynamicResource IconRow}" DockPanel.Dock="Left" Margin="0,0,8,0"/>
                     <TextBlock x:Name="NextText" FontSize="13" Foreground="#F2F6FD" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                 </DockPanel>

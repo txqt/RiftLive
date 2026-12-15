@@ -154,7 +154,9 @@ public partial class AdviceView : UserControl
         Cards.ItemsSource = rows.ToArray();
         Source.Text = data.Source + (data.Rows.Any(r => r.Win != null) ? "  ·  Pick % / games / win %" : "  ·  No rates published");
         Runes.ItemsSource = data.Perks.Length == 9 ? Loadout.Icons(data.Perks.Take(6).Select(id => $"r{id}")) : null;
-        AugmentChips.ItemsSource = Augment.Named(data.Augments);
+        var named = Augment.Named(data.Augments);
+        Icons.Preload(named.SelectMany(a => new[] { a.IconUrl, a.LargeIconUrl }));
+        AugmentChips.ItemsSource = named;
     }
 
     void SortChanged(object sender, SelectionChangedEventArgs e) => LoadSelection();

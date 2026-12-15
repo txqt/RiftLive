@@ -42,7 +42,7 @@ public record Participant(string Puuid, string ChampionName, bool Win, int Kills
     public System.Windows.Media.ImageSource? Portrait => Portraits.Get(null, ChampionName);
     public string Summary => $"{Stats.Line}  ·  {Stats.CreepScore} CS  ·  {TotalDamageDealtToChampions:N0} dmg  ·  {GoldEarned:N0} gold";
     public string TeamColor => TeamId switch { 100 => "#75B6FF", 200 => "#FF8291", _ => "#ABBBCE" };
-    public string RankColor => Rank switch { "MVP" => "#F8CF7D", "SVP" => "#75B6FF", _ => "#ABBBCE" };
+    public string RankColor => Rank switch { "MVP" => "#F8CF7D", "SVP" => "#C0C8D4", _ => "#ABBBCE" };
     public int PlayerSubteamId { get; init; }
     public int SubteamPlacement { get; init; }
     public string Team => PlayerSubteamId > 0 ? $"Team {PlayerSubteamId}" + (SubteamPlacement > 0 ? $" · #{SubteamPlacement}" : "") :
@@ -64,6 +64,9 @@ public class RiotApi(HttpClient client)
         ["EUW1"] = "europe", ["EUN1"] = "europe", ["TR1"] = "europe", ["RU"] = "europe", ["ME1"] = "europe"
     };
     DateTimeOffset retryAfter;
+    // Repeated searches of the same player hit this instead of the Riot API; ranks and history stay fresh enough for 30 s.
+    readonly Dictionary<string, (DateTime Until, object Value)> cached = [];
+    const int CacheSeconds = 30;
 
     record Account(string Puuid, string GameName, string TagLine);
     record Summoner(int SummonerLevel);
@@ -86,6 +89,10 @@ public class RiotApi(HttpClient client)
         if (string.IsNullOrWhiteSpace(key) || key.Any(char.IsControl))
             throw new ArgumentException("Add a valid Riot API key first.");
         if (retryAfter > DateTimeOffset.UtcNow) throw RateLimit();
+        var cacheKey = cluster + "/" + path;
+        // JsonDocument is excluded: its caller disposes it.
+        if (typeof(T) != typeof(JsonDocument) && cached.TryGetValue(cacheKey, out var hit) && hit.Until > DateTime.UtcNow && hit.Value is T cachedValue)
+            return cachedValue;
         using var request = new HttpRequestMessage(HttpMethod.Get, $"https://{cluster}.api.riotgames.com/{path}");
         request.Headers.Add("X-Riot-Token", key);
         using var response = await client.SendAsync(request, token);
@@ -96,7 +103,9 @@ public class RiotApi(HttpClient client)
             throw RateLimit();
         }
         response.EnsureSuccessStatusCode();
-        return await response.Content.ReadFromJsonAsync<T>(cancellationToken: token) ?? throw new JsonException();
+        var value = await response.Content.ReadFromJsonAsync<T>(cancellationToken: token) ?? throw new JsonException();
+        if (typeof(T) != typeof(JsonDocument)) cached[cacheKey] = (DateTime.UtcNow.AddSeconds(CacheSeconds), value);
+        return value;
     }
 
     internal static string[] PlayerId(string id)

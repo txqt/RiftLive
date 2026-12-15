@@ -65,11 +65,11 @@ public static partial class Meta
             checkedGames++;
             try
             {
-                var detail = await Web.GetStringAsync("https://esports.op.gg" + link.Groups[1].Value, token);
+                var detail = await Fetch("https://esports.op.gg" + link.Groups[1].Value, token);
                 var url = WebUtility.HtmlDecode(Grab(detail, @"href=""(https://op\.gg/lol/summoners/[a-z0-9]+/[\w%.-]+/matches/[\w%-]+/\d{13})"""));
                 if (!url.StartsWith("https://op.gg/lol/summoners/" + region + "/", StringComparison.Ordinal) ||
                     !url.EndsWith("/matches/" + link.Groups[3].Value + "/" + played, StringComparison.Ordinal)) continue;
-                var match = await Web.GetStringAsync(url, token);
+                var match = await Fetch(url, token);
                 var team = ReadTeam(match.Replace("\\\"", "\""), guide, pro);
                 if (team != null) matches.Add(team);
             }

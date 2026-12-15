@@ -27,7 +27,7 @@ public static partial class Meta
     };
     static async Task<string> Public(string path, CancellationToken token, int otpChampion = 0, string role = "")
     {
-        var html = await Web.GetStringAsync("https://blitz.gg/lol/" + path, token).ConfigureAwait(false);
+        var html = await Fetch("https://blitz.gg/lol/" + path, token).ConfigureAwait(false);
         if (otpChampion > 0 && !MatchesOtpRole(html, otpChampion, role)) throw new FormatException();
         return Regex.Replace(html, "<script\\b.*?</script>|<style\\b.*?</style>|<!--.*?-->", "", RegexOptions.Singleline, TimeSpan.FromSeconds(2));
     }
@@ -141,7 +141,7 @@ public static partial class Meta
         }
         if (path == "league-classic/masteries")
         {
-            var page = await Web.GetStringAsync("https://blitz.gg/lol/" + path, token).ConfigureAwait(false);
+            var page = await Fetch("https://blitz.gg/lol/" + path, token).ConfigureAwait(false);
             var raw = Grab(page, @"<script type=""application/json"" [^>]*league-classic/masteries\.json[^>]*>(.*?)</script>");
             using var data = JsonDocument.Parse(raw);
             if (data.RootElement.ValueKind != JsonValueKind.Object || !data.RootElement.TryGetProperty("body", out var body) ||

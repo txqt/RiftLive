@@ -36,6 +36,10 @@ public record FinishedPlayer(int ParticipantId, int ChampionId, int TeamId, Tota
     public string? HighestAchievedSeasonTier { get; init; }
     public string Badge { get; init; } = "";
     public string Augments { get; init; } = "";
+    public string BadgeKind => Badge.StartsWith("MVP", StringComparison.Ordinal) ? "MVP" :
+        Badge.StartsWith("SVP", StringComparison.Ordinal) ? "SVP" : Badge == "" ? "" : "Rank";
+    public string BadgeColor => BadgeKind switch { "MVP" => "#F8CF7D", "SVP" => "#C0C8D4", _ => "#ABBBCE" };
+    public string BadgeBackground => BadgeKind switch { "MVP" => "#33F8CF7D", "SVP" => "#33C0C8D4", _ => "#1C2838" };
     public GuideEntry? Champion => Loadout.Champions.GetValueOrDefault(ChampionId);
     public string Summary => $"{Stats.Score.Line}   ·   {Stats.TotalDamageDealtToChampions:N0} damage   ·   {Stats.GoldEarned:N0} gold   ·   {Stats.Score.CreepScore} CS";
 }

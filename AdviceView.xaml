@@ -57,8 +57,28 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                    <Border BorderBrush="{Binding Color}" BorderThickness="1" CornerRadius="6" Padding="6,2" Margin="0,0,6,4">
-                        <TextBlock Text="{Binding Name}" FontSize="12" Foreground="{Binding Color}"/>
+                    <Border BorderBrush="{Binding Color}" BorderThickness="1" CornerRadius="6" Padding="6,2" Margin="0,0,6,4" ToolTipService.InitialShowDelay="100" ToolTipService.ShowDuration="60000">
+                        <Border.ToolTip>
+                            <ToolTip Padding="0" Background="Transparent" BorderThickness="0" HasDropShadow="False">
+                                <Border Background="#F20B1019" BorderBrush="{Binding Color}" BorderThickness="1" CornerRadius="8" Padding="14" Width="320">
+                                    <StackPanel>
+                                        <DockPanel>
+                                            <Image Source="{Binding LargeIconImage}" Width="72" Height="72" Margin="0,0,12,0" AutomationProperties.Name="{Binding Name}"/>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" Foreground="{Binding Color}" TextWrapping="Wrap"/>
+                                                <TextBlock Text="{Binding Vietnamese}" Foreground="#BDD0E4" TextWrapping="Wrap"/>
+                                                <TextBlock Text="{Binding Rarity}" FontSize="12" Foreground="{Binding Color}"/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Foreground="#BDD0E4" Margin="0,10,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                            </ToolTip>
+                        </Border.ToolTip>
+                        <StackPanel Orientation="Horizontal">
+                            <Image Source="{Binding IconUrl}" Width="16" Height="16" Margin="0,0,5,0" AutomationProperties.Name="{Binding Name}"/>
+                            <TextBlock Text="{Binding Name}" FontSize="12" Foreground="{Binding Color}" VerticalAlignment="Center"/>
+                        </StackPanel>
                     </Border>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>

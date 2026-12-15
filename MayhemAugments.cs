@@ -21,15 +21,6 @@ public record MayhemAugment(int Id, string Rarity, int Games, double WinRate, do
 
     public string Line => $"{Percent(WinRate)} win · {Percent(PickRate)} pick · {Games.ToString("N0", CultureInfo.InvariantCulture)} games";
 
-    static readonly HttpClient Http = Create();
-
-    static HttpClient Create()
-    {
-        var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("RiftLive/1.0");
-        http.DefaultRequestHeaders.Accept.ParseAdd("application/json");
-        return http;
-    }
     static readonly string[] Sources =
     [
         "https://arammeta.com/api/champions/{0}.json",
@@ -45,7 +36,7 @@ public record MayhemAugment(int Id, string Rarity, int Games, double WinRate, do
         {
             try
             {
-                return Parse(await Http.GetStringAsync(string.Format(source, championId), token));
+                return Parse(await Meta.Fetch(string.Format(source, championId), token));
             }
             catch (Exception ex) when (!token.IsCancellationRequested &&
                 ex is HttpRequestException or JsonException or TaskCanceledException)

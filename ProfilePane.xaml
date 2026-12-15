@@ -100,12 +100,19 @@
                     <StackPanel>
                         <TextBlock Text="{Binding Name}" Style="{StaticResource Heading}" Foreground="{DynamicResource Mint}"/>
                         <TextBlock Text="{Binding Level}" Style="{StaticResource Note}"/>
+                        <TextBlock Text="{Binding Updated}" Style="{StaticResource Note}"/>
                         <TextBlock Text="{Binding Solo, StringFormat=Ranked Solo/Duo   ·   {0}}" TextWrapping="Wrap" Margin="0,12,0,4"/>
                         <TextBlock Text="{Binding Flex, StringFormat=Ranked Flex   ·   {0}}" TextWrapping="Wrap"/>
                     </StackPanel>
                 </Border>
                 <TextBlock Text="Most-played champions" Style="{StaticResource Heading}" Margin="0,16,0,8"/>
                 <ItemsControl ItemsSource="{Binding Champions}">
+                    <ItemsControl.ItemTemplate><DataTemplate>
+                        <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,6"/>
+                    </DataTemplate></ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="Champion mastery" Style="{StaticResource Heading}" Margin="0,16,0,8"/>
+                <ItemsControl ItemsSource="{Binding Mastery}">
                     <ItemsControl.ItemTemplate><DataTemplate>
                         <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,6"/>
                     </DataTemplate></ItemsControl.ItemTemplate>

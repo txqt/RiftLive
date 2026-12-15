@@ -26,7 +26,7 @@ public static partial class Meta
         };
         if (mode == "") return [];
         var path = $"champions/{Loadout.Champions[guide.Id].Id}/{mode}";
-        var page = await Web.GetStringAsync("https://blitz.gg/lol/" + path, token).ConfigureAwait(false);
+        var page = await Fetch("https://blitz.gg/lol/" + path, token).ConfigureAwait(false);
         return ParseStyles(page, guide);
     }
 

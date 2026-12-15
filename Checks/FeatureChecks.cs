@@ -32,7 +32,17 @@ static class FeatureChecks
             new Team("Red team", "#FF8291", [new Player("Enemy", "Ahri", 10, new Scores(8, 1, 4, 100), 20, null, false) { ChampionId = 103 }])],
             null, "500");
         Check(LiveTips.EnemySummary(enemy).Contains("Ahri 8/1/4"), "Enemy summary names the fed enemy");
-        Console.WriteLine("Overlay: DPI-scaled game window placement, next item and enemy summary.");
+        var debounce = new AugmentWatch.Debounce();
+        var first = new AugmentReading(new Augment(999, "Test", "", "Gold"), new Rect(10, 10, 100, 20));
+        var second = new AugmentReading(new Augment(998, "Other", "", "Silver"), new Rect(10, 10, 100, 20));
+        Check(debounce.Feed([first]) is { Length: 1 } && debounce.Feed([first]) == null,
+            "Debounce shows once and ignores repeats");
+        Check(debounce.Feed([second]) is { Length: 1 }, "New offer replaces the shown one");
+        Check(debounce.Feed([]) == null && debounce.Feed([]) is { Length: 0 } && !debounce.Showing,
+            "Debounce clears after two empty reads");
+        var patient = new AugmentWatch.Debounce(2, 3);
+        Check(patient.Feed([first]) == null && patient.Feed([first]) is { Length: 1 }, "Debounce can wait for a repeated read");
+        Console.WriteLine("Overlay: DPI-scaled game window placement, next item, enemy summary and augment debounce.");
         var ratingGame = new FinishedGame(1, 420, "CLASSIC", 1800, [
             new FinishedPlayer(1, 103, 100, new Totals(true, 12, 2, 8, 15000, 200, 10, 30000, 20000, 9000, 1000, 12000, 0, 500, 40, 0, 0, 0, 0, 0, 0, 0)),
             new FinishedPlayer(2, 105, 100, new Totals(true, 2, 8, 6, 9000, 100, 5, 12000, 8000, 4000, 0, 15000, 0, 0, 20, 0, 0, 0, 0, 0, 0, 0)),
@@ -49,6 +59,8 @@ static class FeatureChecks
         Check(Augment.All.Length >= 500 && Augment.All.All(a => a.Name != "" && a.Rarity != ""), "Augment data");
         Check(Augment.Find(1205) is { Rarity: "Silver", Vietnamese: "THÍCH ỨNG" } && Augment.Named(["ADAPt"]).Single().Color == "#C0C8D4",
             "Augment rarity and chip color");
+        Check(Augment.Find(1205)?.IconUrl == "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/ux/cherry/augments/icons/adapt_small.png",
+            "Augment icon URL collapses the repeated asset root");
         Check(Augment.Named(["not a real augment"]).Single() is { Id: 0, Rarity: "", Name: "not a real augment" },
             "Unknown augment name should be kept as text");
         Console.WriteLine($"Augments: {Augment.All.Length} names with rarity; unknown names fall back to text.");

@@ -174,6 +174,12 @@ public partial class ProfilePane : UserControl
     async void SearchPublic(object sender, RoutedEventArgs e)
     {
         if (!SearchBar.IsEnabled || PublicSearch.Visibility != Visibility.Visible) return;
+        await LookupPublicAsync();
+    }
+
+    // Public OP.GG snapshot: works without a Riot API key.
+    async Task LookupPublicAsync()
+    {
         PrepareLookup(PlayerId.Text);
         KeyPanel.Visibility = Visibility.Collapsed;
         Secret.Clear();
@@ -202,7 +208,17 @@ public partial class ProfilePane : UserControl
         bool checkOnly = sender == Verify;
         if (!checkOnly) PrepareLookup(PlayerId.Text);
         Feedback.Text = "";
-        await SearchRiot(ReadKey(), checkOnly);
+        var key = ReadKey();
+        if (string.IsNullOrWhiteSpace(key) && !checkOnly)
+        {
+            // Without a Riot API key the public OP.GG snapshot is the only source: search it directly.
+            KeyPanel.Visibility = Visibility.Visible;
+            Feedback.Text = "No Riot API key saved.";
+            OfferPublic();
+            await LookupPublicAsync();
+            return;
+        }
+        await SearchRiot(key, checkOnly);
     }
 
     public async Task SearchRiot(string? key, bool checkOnly)

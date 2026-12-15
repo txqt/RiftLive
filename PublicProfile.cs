@@ -5,14 +5,14 @@ namespace RiftLive;
 
 public static partial class Meta
 {
-    public record PublicProfile(string Name, string Level, string Solo, string Flex, string[] Champions);
+    public record PublicProfile(string Name, string Level, string Solo, string Flex, string[] Champions, string[] Mastery, string Updated);
 
     public static async Task<PublicProfile> LookupPublic(string id, string platform, CancellationToken token)
     {
         var parts = RiotApi.PlayerId(id);
         var server = OpggServer(platform);
         var slug = string.Join("-", parts.Select(Uri.EscapeDataString));
-        var html = await Web.GetStringAsync($"https://op.gg/lol/summoners/{server}/{slug}", token).ConfigureAwait(false);
+        var html = await Fetch($"https://op.gg/lol/summoners/{server}/{slug}", token).ConfigureAwait(false);
         return ParsePublicProfile(html, id, platform);
     }
 
@@ -49,7 +49,18 @@ public static partial class Meta
                 if (champions.Count == 7) break;
             }
         }
+        // Champion mastery rows read like "55 Yasuo 622,091 pts" in the page text.
+        var mastery = new List<string>();
+        foreach (System.Text.RegularExpressions.Match m in All(Plain(page), @"(\d{1,2}) ([^\d<>]{1,30}?) ([\d,]{2,}) pts"))
+        {
+            var name = m.Groups[2].Value.Trim();
+            if (ChampionNumber(name) == 0) continue;
+            mastery.Add($"{name}   ·   Mastery {m.Groups[1].Value}   ·   {m.Groups[3].Value} pts");
+            if (mastery.Count == 7) break;
+        }
+        var updated = Grab(Plain(page), @"Last updated\s*:?\s*([A-Za-z0-9 ]{1,24}?)\s*(?:Summary|Style|Champions|$)");
         return new(string.Concat(identity) + "   ·   " + platform, level == "" ? "Level unavailable" : "Level " + level,
-            Rank("Ranked Solo/Duo"), Rank("Ranked Flex"), champions.ToArray());
+            Rank("Ranked Solo/Duo"), Rank("Ranked Flex"), champions.ToArray(), mastery.ToArray(),
+            updated == "" ? "" : "OP.GG page last updated " + updated);
     }
 }

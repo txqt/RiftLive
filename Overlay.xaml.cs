@@ -40,18 +40,19 @@ public partial class Overlay : Window
     delegate IntPtr LowLevelKeyboardProc(int code, IntPtr wParam, IntPtr lParam);
 
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(250) };
-    readonly DispatcherTimer badgeTimer = new() { Interval = TimeSpan.FromSeconds(20) };
     readonly DispatcherTimer tipTimer = new() { Interval = TimeSpan.FromSeconds(10) };
     readonly IntPtr hotkeyWindow;
     readonly LowLevelKeyboardProc keyboardProc;
     IntPtr keyboardHook;
     readonly CancellationTokenSource stop = new();
+    readonly AugmentWatch watch;
     readonly bool debug = Environment.GetCommandLineArgs().Contains("--overlay-debug");
     Match? match;
     Advice? advice;
     MayhemAugment[] augments = [];
     bool enabled = true;
     bool interactive;
+    double scale = 1;
     int augmentsFor;
     string shownTips = "";
     CancellationTokenSource? augmentWork;
@@ -85,9 +86,11 @@ public partial class Overlay : Window
         keyboardHook = SetWindowsHookEx(WH_KEYBOARD_LL, keyboardProc, GetModuleHandle(null), 0);
         Log($"keyboard hook installed: {keyboardHook != IntPtr.Zero}");
 
+        watch = new AugmentWatch(GameRegion, stop.Token) { Cards = OnAugmentCards, Log = message => Log(message), Debug = debug };
+        watch.Start();
+
         timer.Tick += (_, _) => Follow();
         timer.Start();
-        badgeTimer.Tick += (_, _) => ClearBadges();
         tipTimer.Tick += (_, _) =>
         {
             tipTimer.Stop();
@@ -97,7 +100,6 @@ public partial class Overlay : Window
         Closed += (_, _) =>
         {
             timer.Stop();
-            badgeTimer.Stop();
             tipTimer.Stop();
             stop.Cancel();
             augmentWork?.Cancel();
@@ -278,14 +280,8 @@ public partial class Overlay : Window
                 BorderBrush = new SolidColorBrush(color),
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(6),
-                Padding = new Thickness(7, 1, 7, 1),
-                Child = new TextBlock
-                {
-                    Text = stat == null ? grade : $"{grade} {stat.WinRate * 100:0}%",
-                    FontSize = 15,
-                    FontWeight = FontWeights.Bold,
-                    Foreground = new SolidColorBrush(color)
-                }
+                Padding = new Thickness(7 * scale, 1 * scale, 7 * scale, 1 * scale),
+                Child = BadgeContent(reading.Augment, color, stat == null ? grade : $"{grade} {stat.WinRate * 100:0}%")
             };
             badge.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             Canvas.SetLeft(badge, reading.Bounds.Left + (reading.Bounds.Width - badge.DesiredSize.Width) / 2);
@@ -293,18 +289,68 @@ public partial class Overlay : Window
             Canvas.SetTop(badge, reading.Bounds.Bottom + Math.Max(24, (double.IsNaN(Height) ? 1080 : Height) * 0.145));
             Badges.Children.Add(badge);
         }
-        if (readings.Length > 0)
-        {
-            badgeTimer.Stop();
-            badgeTimer.Start();
-        }
         Log($"badges: {readings.Length} at {string.Join(", ", readings.Select(r => $"{(int)r.Bounds.X},{(int)r.Bounds.Y}"))}");
+    }
+
+    FrameworkElement BadgeContent(Augment augment, Color color, string text)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        if (augment.IconUrl is { } url)
+            row.Children.Add(new Image
+            {
+                Source = new BitmapImage(new Uri(url)),
+                Width = 16 * scale,
+                Height = 16 * scale,
+                Margin = new Thickness(0, 0, 5 * scale, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            });
+        row.Children.Add(new TextBlock
+        {
+            Text = text,
+            FontSize = 15 * scale,
+            FontWeight = FontWeights.Bold,
+            Foreground = new SolidColorBrush(color)
+        });
+        return row;
     }
 
     void ClearBadges()
     {
-        badgeTimer.Stop();
         Badges.Children.Clear();
+    }
+
+    (int Left, int Top, int Width, int Height, double Scale)? GameRegion()
+    {
+        var game = GameWindow();
+        if (game == IntPtr.Zero || !GetWindowRect(game, out var rect) || rect.Right <= rect.Left || rect.Bottom <= rect.Top) return null;
+        var dpi = GetDpiForWindow(game);
+        return (rect.Left, rect.Top, rect.Right - rect.Left, rect.Bottom - rect.Top, dpi > 0 ? dpi / 96.0 : 1);
+    }
+
+    void OnAugmentCards(AugmentReading[] readings)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            if (!Dispatcher.HasShutdownStarted) Dispatcher.BeginInvoke(() => OnAugmentCards(readings));
+            return;
+        }
+        if (readings.Length == 0) ClearBadges();
+        else ShowBadges(readings);
+    }
+
+    // Keeps the panel and badges readable at any resolution: sizes follow the game's physical height.
+    void ApplyScale(int gameHeight)
+    {
+        var value = Math.Clamp(gameHeight / 1080.0, 0.75, 2);
+        if (Math.Abs(value - scale) < 0.01) return;
+        scale = value;
+        Panel.Width = 330 * scale;
+        Panel.Padding = new Thickness(12 * scale, 8 * scale, 12 * scale, 8 * scale);
+        Panel.Margin = new Thickness(16 * scale);
+        NextLabel.FontSize = 12 * scale;
+        NextText.FontSize = 13 * scale;
+        EnemyWatch.FontSize = 12 * scale;
+        Hint.FontSize = 11 * scale;
     }
 
     static IntPtr GameWindow()
@@ -322,6 +368,8 @@ public partial class Overlay : Window
         GetWindowThreadProcessId(foreground, out var foregroundProcess);
         bool focused = game != IntPtr.Zero && IsWindowVisible(game) &&
             (foreground == game || gameProcess != 0 && gameProcess == foregroundProcess);
+        // The augment watcher only runs while the game is in front and the mode has augment offers.
+        watch.Active = enabled && focused && match?.Me != null && match.Mode == "ARAM Mayhem";
         if (!enabled || match?.Me == null || !focused && !interactive)
         {
             if (IsVisible)
@@ -344,6 +392,7 @@ public partial class Overlay : Window
             Left = fit.Left;
             Top = fit.Top;
         }
+        ApplyScale(rect.Bottom - rect.Top);
         if (double.IsNaN(Width) || Math.Abs(Width - fit.Width) > 0.5 || Math.Abs(Height - fit.Height) > 0.5)
         {
             Width = fit.Width;

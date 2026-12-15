@@ -24,6 +24,7 @@ public partial class MainWindow : Window
 {
     readonly CancellationTokenSource stop = new();
     readonly Overlay overlay;
+    readonly System.Windows.Threading.DispatcherTimer toastTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     MatchTracker tracker = new();
     bool preview;
     string waitingMessage = DefaultMessage;
@@ -33,6 +34,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         overlay = new Overlay(this);
+        toastTimer.Tick += (_, _) => { toastTimer.Stop(); ToastPanel.Visibility = Visibility.Collapsed; };
         Waiting.DataContext = Match.Parse(App.Read("demo.json"));
         PreviewKeyDown += FindKey;
         foreach (var (setting, original) in new[] { (FocusSetting, Draft.FocusDraft), (ItemSetting, Draft.AutoItems),
@@ -370,8 +372,23 @@ public partial class MainWindow : Window
     void CopyName(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
         if (sender is not FrameworkElement { DataContext: Player player }) return;
-        try { Clipboard.SetText(player.CopyName); }
-        catch (System.Runtime.InteropServices.COMException) { }
+        try
+        {
+            Clipboard.SetText(player.CopyName);
+            Toast($"Copied {player.CopyName}");
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            Toast("Could not copy the player name");
+        }
+    }
+
+    void Toast(string message)
+    {
+        ToastText.Text = message;
+        ToastPanel.Visibility = Visibility.Visible;
+        toastTimer.Stop();
+        toastTimer.Start();
     }
 
     void ShowPendingSnapshot()

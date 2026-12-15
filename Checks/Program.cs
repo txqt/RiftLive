@@ -611,10 +611,14 @@ class Program
             <link rel="canonical" href="https://op.gg/lol/summoners/vn/Test-VN2">
             <h1><span>Test</span><span>#VN2</span></h1>
             <section><span>Ranked Solo/Duo</span><strong>Unranked</strong></section>
+            <div>Update Last updated : 1 month ago Summary Style</div>
+            <span>55 Ahri 622,091 pts</span>
             <script><section><span>Ranked Flex</span><strong>Gold 1 35 LP</strong></section></script>
             """;
         var publicData = Meta.ParsePublicProfile(publicHtml, "test#vn2", "VN2");
         Check(publicData.Solo == "Unranked" && publicData.Flex == "Not available" && publicData.Champions.Length == 0);
+        Check(publicData.Mastery.Length == 1 && publicData.Mastery[0].Contains("Ahri") && publicData.Mastery[0].Contains("622,091 pts"));
+        Check(publicData.Updated == "OP.GG page last updated 1 month ago");
         foreach (var (id, region) in new[] { ("Test#FAKE", "VN2"), ("Other#VN2", "VN2"), ("Test#VN2", "KR") })
             try { Meta.ParsePublicProfile(publicHtml, id, region); throw new Exception("Mismatched public profile"); }
             catch (FormatException) { }
@@ -979,12 +983,14 @@ class Program
         Check(profile.Games.Count == 10 && profile.Games[0].Stats.CreepScore == 206);
         Check(profile.Games[0].Duration == "30:00" && fake.Requests == 14);
         fake.Code = HttpStatusCode.Forbidden;
-        try { Lookup(); throw new Exception("Expected 403"); }
+        // A fresh instance: the 30 s cache keeps a repeated lookup of the same URLs off the wire.
+        try { new RiotApi(http).Lookup("River Light#MID", "VN2", "fixture", CancellationToken.None).GetAwaiter().GetResult(); throw new Exception("Expected 403"); }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Forbidden) { }
         fake.Code = HttpStatusCode.TooManyRequests;
+        var limited = new RiotApi(http);
         for (var i = 0; i < 2; i++)
         {
-            try { Lookup(); throw new Exception("Expected rate limit"); }
+            try { limited.Lookup("River Light#MID", "VN2", "fixture", CancellationToken.None).GetAwaiter().GetResult(); throw new Exception("Expected rate limit"); }
             catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.TooManyRequests) { }
         }
         Check(fake.Requests == 16);
