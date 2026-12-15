@@ -85,6 +85,7 @@
                 <Style TargetType="StackPanel">
                     <Style.Triggers>
                         <DataTrigger Binding="{Binding Visibility, ElementName=PublicReport}" Value="Visible"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                        <DataTrigger Binding="{Binding Visibility, ElementName=Details}" Value="Visible"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
                         <DataTrigger Binding="{Binding Visibility, ElementName=Report}" Value="Visible"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
                     </Style.Triggers>
                 </Style>
@@ -202,6 +203,7 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel>
                                         <TextBlock Text="{Binding Result}" FontWeight="SemiBold" Foreground="{Binding Color}"/>
+                                        <TextBlock Text="{Binding Rank}" FontWeight="SemiBold" Foreground="{DynamicResource Mint}" TextTrimming="CharacterEllipsis"/>
                                         <TextBlock Text="{Binding Duration}" Style="{StaticResource Note}"/>
                                     </StackPanel>
                                     <StackPanel Grid.Column="1">

@@ -41,6 +41,9 @@ static class FeatureChecks
         var rating = Ratings.Labels(ratingGame);
         Check(rating[1] == "MVP" && rating[3] == "SVP" && rating.Count == 4 && rating.Values.Distinct().Count() == 4,
             "MVP/SVP and top ranking");
+        var rankedResult = Result.Create(ratingGame, ratingGame.Participants[0]);
+        Check(rankedResult.Game.Participants.Count(p => p.Badge.StartsWith("MVP")) == 1 &&
+            rankedResult.Game.Participants.Count(p => p.Badge.StartsWith("SVP")) == 1, "Match details rank MVP and SVP");
         Console.WriteLine("Ratings: MVP on the winning side, SVP on the losing side, remaining players numbered.");
 
         Check(Augment.All.Length >= 500 && Augment.All.All(a => a.Name != "" && a.Rarity != ""), "Augment data");
@@ -354,6 +357,10 @@ static class FeatureChecks
             try { Update(change); throw new Exception("Invalid LP history accepted"); } catch (JsonException) { }
             Check(File.ReadAllText(stored) == "{broken", "Preserve invalid LP history");
             Console.WriteLine("LP fixtures: verified game/queue, role, conflicts, persistence, account isolation and corrupt file passed.");
+            var detailsPane = (ScrollViewer)pane.FindName("Details");
+            detailsPane.Visibility = System.Windows.Visibility.Visible;
+            pane.PrepareLookup("Other#TAG");
+            Check(detailsPane.Visibility == System.Windows.Visibility.Collapsed, "Search hides an open match detail");
             var file = Path.Combine(folder, "settings.json");
             var saved = new MainWindow(file);
             Check(!new Preferences().FocusOnLock, "Existing default is focus on draft");

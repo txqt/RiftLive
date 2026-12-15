@@ -32,16 +32,19 @@ public partial class ProfilePane : UserControl
     {
         if (sender is not Button { Tag: RecentGame { Source: { } result } }) return;
         Details.DataContext = result;
-        Report.Visibility = Visibility.Collapsed;
-        Details.Visibility = Visibility.Visible;
+        Show(Details);
         Details.ScrollToTop();
         if (result.Game.Participants.Any(p => p.Stats.AugmentIds.Any())) _ = NameAugments(result);
     }
 
-    void Back(object sender, RoutedEventArgs e)
+    void Back(object sender, RoutedEventArgs e) => Show(Report);
+
+    // Public, match list and match details share one grid cell: only one may be visible.
+    void Show(ScrollViewer? view)
     {
-        Details.Visibility = Visibility.Collapsed;
-        Report.Visibility = Visibility.Visible;
+        PublicReport.Visibility = view == PublicReport ? Visibility.Visible : Visibility.Collapsed;
+        Details.Visibility = view == Details ? Visibility.Visible : Visibility.Collapsed;
+        Report.Visibility = view == Report ? Visibility.Visible : Visibility.Collapsed;
     }
 
     async Task NameAugments(Result result)
@@ -65,7 +68,7 @@ public partial class ProfilePane : UserControl
         version++;
         if (external) return;
         Report.DataContext = null;
-        Report.Visibility = Visibility.Collapsed;
+        Show(null);
         if (IsVisible) LoadMine();
     }
 
@@ -74,7 +77,7 @@ public partial class ProfilePane : UserControl
         version++;
         external = true;
         HidePublic();
-        Report.Visibility = Visibility.Collapsed;
+        Show(null);
         Report.DataContext = null;
         Feedback.Text = "";
         PlayerId.Text = riotId;
@@ -95,7 +98,7 @@ public partial class ProfilePane : UserControl
         HidePublic();
         KeyPanel.Visibility = Visibility.Collapsed;
         Secret.Clear();
-        Report.Visibility = Visibility.Collapsed;
+        Show(null);
         if (local == null) { Feedback.Text = "Open League Client to load your profile."; return; }
         Feedback.Text = "Reading your League account…";
         try
@@ -104,7 +107,7 @@ public partial class ProfilePane : UserControl
             if (request != version || closing.IsCancellationRequested) return;
             Report.DataContext = profile;
             Report.ScrollToTop();
-            Report.Visibility = Visibility.Visible;
+            Show(Report);
             Feedback.Text = profile.Warning ?? "Signed in through League Client · no API key needed";
         }
         catch (Exception ex) when (History.Missing(ex))
@@ -181,7 +184,7 @@ public partial class ProfilePane : UserControl
             var result = await Meta.LookupPublic(PlayerId.Text, (string)Platform.SelectedItem, closing.Token);
             PublicReport.DataContext = result;
             PublicReport.ScrollToTop();
-            PublicReport.Visibility = Visibility.Visible;
+            Show(PublicReport);
             Feedback.Text = "OP.GG · Public snapshot, not live. Match details and LP changes unavailable." +
                 (result.Champions.Length == 0 ? " No champion statistics available." : "");
         }
@@ -226,7 +229,7 @@ public partial class ProfilePane : UserControl
             var result = await api.Lookup(PlayerId.Text, (string)Platform.SelectedItem, key, closing.Token);
             Report.DataContext = result;
             Report.ScrollToTop();
-            Report.Visibility = Visibility.Visible;
+            Show(Report);
             Feedback.Text = result.Warning ?? (result.Games.Count == 0 ? "Riot API · No games returned for this region." :
                 $"Riot API · Latest match returned: {result.Games[0].Date}");
             if (result.Warning != null || result.Games.Count == 0) OfferPublic();

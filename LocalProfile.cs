@@ -90,7 +90,8 @@ public static class LocalProfile
                 Rank = labels.GetValueOrDefault(p.ParticipantId, "")
             }).ToArray();
             games.Add(new(r.Me.Champion?.Name ?? $"Champion {r.Me.ChampionId}", r.Me.Stats.Win.Value, g.Mode,
-                DateTimeOffset.FromUnixTimeMilliseconds(g.GameCreation), g.GameDuration, r.Me.Stats.Score, r.Me.Stats.GoldEarned, players) { Source = r });
+                DateTimeOffset.FromUnixTimeMilliseconds(g.GameCreation), g.GameDuration, r.Me.Stats.Score, r.Me.Stats.GoldEarned, players)
+                { Source = r, Rank = labels.GetValueOrDefault(r.Me.ParticipantId, "") });
         }
         return new(id, "League Client", user.SummonerLevel, Find("RANKED_SOLO_5x5"), Find("RANKED_FLEX_SR"),
             games, messages.Count == 0 ? null : string.Join(" ", messages)) { Lp = lp };

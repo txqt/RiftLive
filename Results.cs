@@ -26,13 +26,15 @@ public partial record Result
         }
         var ranks = players.Length < 2 || players.Any(p => game.Squad(p) <= 0)
             ? [] : players.OrderByDescending(Score).ThenBy(p => p.ParticipantId).ToArray();
-        var rated = players.Select(p =>
+        var mvp = ranks.FirstOrDefault(p => p.Stats.Win == true) ?? ranks.FirstOrDefault();
+        var svp = ranks.FirstOrDefault(p => p.Stats.Win != true);
+        string Label(FinishedPlayer p)
         {
             int pos = Array.IndexOf(ranks, p) + 1;
-            return p with { Badge = pos == 0 ? "" :
-                $"{(pos == 1 ? "MVP" : "#" + pos)} · {Score(p):0.#} pts · {p.Stats.Score.Ratio}",
-                Augments = string.Join(" · ", p.Stats.AugmentIds.Select(id => $"#{id}")) };
-        }).ToArray();
+            return pos == 0 ? "" : $"{(p == mvp ? "MVP" : p == svp ? "SVP" : "#" + pos)} · {Score(p):0.#} pts · {p.Stats.Score.Ratio}";
+        }
+        var rated = players.Select(p => p with { Badge = Label(p),
+            Augments = string.Join(" · ", p.Stats.AugmentIds.Select(id => $"#{id}")) }).ToArray();
         var self = rated.FirstOrDefault(p => p.ParticipantId == me.ParticipantId && p.ChampionId == me.ChampionId) ?? me;
         if (self.Timeline == null) self = self with { Timeline = me.Timeline };
         return new(game with { Participants = rated }, self) { LiveStats = live };

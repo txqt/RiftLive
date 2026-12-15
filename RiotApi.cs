@@ -27,6 +27,7 @@ public record RecentGame(string Champion, bool Won, string Queue, DateTimeOffset
     public string Pace => Seconds == 0 ? "—" : $"{Stats.CreepScore * 60.0 / Seconds:0.0} CS/min";
     public Result? Source { get; init; }
     public bool HasSource => Source != null;
+    public string Rank { get; init; } = "";
 }
 
 public record Participant(string Puuid, string ChampionName, bool Win, int Kills, int Deaths, int Assists,
