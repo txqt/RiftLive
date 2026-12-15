@@ -4,6 +4,8 @@ Windows desktop companion for League of Legends, built with WPF on .NET 8.
 It reads your local League client and public data to show profiles, builds, meta,
 draft advice, live match info and post-game results in one window.
 
+![Rift Live main window](screenshot.png)
+
 ## Requirements
 
 - Windows 10/11
