@@ -213,7 +213,7 @@ public partial class MainWindow : Window
     Roster? roster;
     (long, int) liveGuide;
     long endedGame;
-    string[] duo = [];
+    string[] party = [];
 
     async Task RecordRankedResult(LeagueClient api, long gameId)
     {
@@ -229,7 +229,7 @@ public partial class MainWindow : Window
     {
         connected = api;
         roster = null;
-        duo = [];
+        party = [];
         endedGame = 0;
         tracker = new();
         RecapView.DataContext = null;
@@ -264,11 +264,11 @@ public partial class MainWindow : Window
         }
         try
         {
-            if (phase is "None" or "Lobby" or "EndOfGame" or "Matchmaking") duo = [];
+            if (phase is "None" or "Lobby" or "EndOfGame" or "Matchmaking") party = [];
             if (phase is "Matchmaking" or "ReadyCheck")
             {
-                var party = await Roster.Duo(api, token);
-                if (!token.IsCancellationRequested) duo = party;
+                var group = await Roster.PartyIds(api, token);
+                if (!token.IsCancellationRequested) party = group;
                 return;
             }
             if (phase == "InProgress")
@@ -276,7 +276,7 @@ public partial class MainWindow : Window
                 endedGame = 0;
                 roster = new Roster();
                 if (DraftTab.IsChecked == true || PlayTab.IsChecked == true) LiveTab.IsChecked = true;
-                await roster.Load(api, duo, token);
+                await roster.Load(api, party, token);
                 token.ThrowIfCancellationRequested();
             }
             if (phase == "ChampSelect") return;

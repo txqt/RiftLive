@@ -264,14 +264,14 @@ static class FeatureChecks
         Console.WriteLine("WPF: League session replacement clears the previous snapshot and official result.");
         after.Close();
         Console.WriteLine("WPF: late match list did not undo the direct result across WaitingForStats, PreEndOfGame and EndOfGame.");
-        var duo = Roster.Duo(api, default).GetAwaiter().GetResult();
+        var party = Roster.PartyIds(api, default).GetAwaiter().GetResult();
         var roster = new Roster();
-        roster.Load(api, duo, default).GetAwaiter().GetResult();
+        roster.Load(api, party, default).GetAwaiter().GetResult();
         Check(roster.Details[34].Contains("DUO") && roster.Details[103].Contains("DUO") &&
             roster.Details[34].Contains("60% WR") && roster.Ranks[34] == "GOLD" && roster.Squads[103] == 3, "Verified party and rank");
         var unknown = new Roster();
-        unknown.Load(api, [duo[0], "not-in-roster"], default).GetAwaiter().GetResult();
-        Check(unknown.Details.Values.All(s => !s.Contains("DUO")), "No speculative DUO");
+        unknown.Load(api, [party[0], "not-in-roster"], default).GetAwaiter().GetResult();
+        Check(unknown.Details.Values.All(s => !s.Contains("DUO") && !s.Contains("PREMADE")), "No speculative party label");
         stub.Practice = true;
         var practice = new Roster();
         practice.Load(api, [], default).GetAwaiter().GetResult();
@@ -301,11 +301,11 @@ static class FeatureChecks
         stub.Coop = false;
         stub.Split = true;
         var split = new Roster();
-        split.Load(api, duo, default).GetAwaiter().GetResult();
+        split.Load(api, party, default).GetAwaiter().GetResult();
         Check(split.Details.Count == 2 && split.Details.Values.All(s => !s.Contains("DUO")), "Separate Arena squads");
         stub.Mirror = true;
         var mirror = new Roster();
-        mirror.Load(api, duo, default).GetAwaiter().GetResult();
+        mirror.Load(api, party, default).GetAwaiter().GetResult();
         Check(!mirror.Details.ContainsKey(103) && !mirror.Ranks.ContainsKey(103) && !mirror.Squads.ContainsKey(103),
             "Anonymous mirror must not inherit another player's rank, mastery or squad");
         Console.WriteLine("Arena fixture: separate squads not DUO; anonymous mirror suppresses champion-keyed details, rank and squad.");

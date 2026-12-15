@@ -212,12 +212,12 @@ public class Roster
     record Member(string? Puuid, int ChampionId, int PlayerSubteamId, int SubteamId);
     record Party(string? PartyId, Local[]? Members, Local? LocalMember);
 
-    public static async Task<string[]> Duo(LeagueClient api, CancellationToken token)
+    public static async Task<string[]> PartyIds(LeagueClient api, CancellationToken token)
     {
         var lobby = await api.Read<Party>("lol-lobby/v2/lobby", token);
-        if (string.IsNullOrWhiteSpace(lobby.PartyId) || lobby.Members is not { Length: 2 }) return [];
-        var ids = lobby.Members.Select(m => m?.Puuid).OfType<string>().Where(s => s.Length >= 16).Distinct().ToArray();
-        return ids.Length == 2 && ids.Contains(lobby.LocalMember?.Puuid) ? ids : [];
+        if (string.IsNullOrWhiteSpace(lobby.PartyId)) return [];
+        var ids = lobby.Members?.Select(m => m?.Puuid).OfType<string>().Where(s => s.Length >= 16).Distinct().ToArray() ?? [];
+        return ids.Length >= 2 && ids.Contains(lobby.LocalMember?.Puuid) ? ids : [];
     }
     record Local(string? Puuid);
     record Mastery(int ChampionId, int ChampionLevel);
@@ -231,7 +231,7 @@ public class Roster
     public int Mine { get; private set; }
     public Dictionary<int, string> Details { get; } = [];
     public string? PlayerDetail(Player player) => player.IsBot ? "Bot" : Details.GetValueOrDefault(player.ChampionId);
-    public async Task Load(LeagueClient api, string[] duo, CancellationToken token)
+    public async Task Load(LeagueClient api, string[] party, CancellationToken token)
     {
         if (await api.Phase(token) != "InProgress") return;
         var game = (await api.Read<Session>("lol-gameflow/v1/session", token)).GameData;
@@ -270,17 +270,17 @@ public class Roster
         if (arena)
             foreach (var member in unique)
                 if (Squad(member) > 0) Squads[member.ChampionId] = Squad(member);
-        bool HasDuo(IEnumerable<Member> side) => duo.All(id => side.Any(p => p.Puuid == id));
-        bool together = duo.Length == 2 && (arena
-            ? allPlayers.GroupBy(Squad).Any(g => g.Key > 0 && HasDuo(g))
-            : HasDuo(blue) || HasDuo(red));
+        bool HasParty(IEnumerable<Member> side) => party.All(id => side.Any(p => p.Puuid == id));
+        bool together = party.Length >= 2 && (arena
+            ? allPlayers.GroupBy(Squad).Any(g => g.Key > 0 && HasParty(g))
+            : HasParty(blue) || HasParty(red));
         var picks = unique.Where(p => p.Puuid is { Length: >= 16 and <= 120 } &&
             p.Puuid.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')).Take(24);
         foreach (var pick in picks)
         {
             token.ThrowIfCancellationRequested();
             var info = new List<string>();
-            if (together && duo.Contains(pick.Puuid)) info.Add("DUO");
+            if (together && party.Contains(pick.Puuid)) info.Add(party.Length == 2 ? "DUO" : $"PREMADE {party.Length}");
             try
             {
                 var all = await api.Read<Mastery[]>($"lol-champion-mastery/v1/{pick.Puuid}/champion-mastery", token);
