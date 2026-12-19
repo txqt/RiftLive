@@ -42,6 +42,16 @@ public record Lobby(string? PartyId, LobbyConfig GameConfig, LobbyMember LocalMe
     public bool CanSearch => LocalMember.IsLeader && CanStartActivity;
     public static bool ValidPositions(string? first, string? second) => first != second && IsRole(first) && IsRole(second);
     static bool IsRole(string? role) => role is "TOP" or "JUNGLE" or "MIDDLE" or "BOTTOM" or "UTILITY";
+    // A copied Riot ID reads "Name#TAG"; the tag is optional when the name is unique.
+    public static bool SplitRiotId(string? text, out string name, out string tag)
+    {
+        name = tag = "";
+        var hash = text?.IndexOf('#') ?? -1;
+        if (hash <= 0) return false;
+        name = text![..hash].Trim();
+        tag = text[(hash + 1)..].Trim();
+        return name.Length > 0 && tag.Length > 0;
+    }
 }
 
 public partial class LeagueClient

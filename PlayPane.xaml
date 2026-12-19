@@ -68,10 +68,11 @@
                             <TextBlock x:Name="LobbyName" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
                         </DockPanel>
                         <Grid DockPanel.Dock="Bottom" Margin="0,8,0,0">
-                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <Button x:Name="Find" Content="{DynamicResource Play.FindMatch}" Click="Act" Height="36" Style="{DynamicResource PrimaryButton}"/>
                             <Button x:Name="Cancel" Content="{DynamicResource Play.CancelSearch}" Click="Act" Height="36" Visibility="Collapsed"/>
                             <Button x:Name="Leave" Grid.Column="1" Content="{DynamicResource Play.LeaveLobby}" Click="Act" Height="36" Margin="8,0,0,0"/>
+                            <Button x:Name="SkipEnd" Grid.Column="2" Content="{DynamicResource Play.SkipEndGame}" Click="SkipEndGame" Height="36" Margin="8,0,0,0" Visibility="Collapsed"/>
                         </Grid>
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
                             <StackPanel>
@@ -103,8 +104,17 @@
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
                                     <DockPanel Margin="0,6,0,0">
-                                        <Button x:Name="Invite" DockPanel.Dock="Right" Content="+" Click="Act" Width="34" Height="30" FontSize="16" Margin="6,0,0,0"/>
-                                        <TextBox x:Name="InviteName" Height="30" VerticalContentAlignment="Center" ToolTip="{DynamicResource Play.InviteHint}"/>
+                                        <Button x:Name="Invite" DockPanel.Dock="Right" Click="Act" Width="34" Height="30" Margin="6,0,0,0"
+                                                ToolTip="{DynamicResource Play.InviteHint}" AutomationProperties.Name="{DynamicResource Play.InviteHint}">
+                                            <Path Data="M7,2 A4,4 0 1 1 7,10 A4,4 0 1 1 7,2 M1,17 C1,13 4,11 7,11 C10,11 13,13 13,17 M17,5 V13 M13,9 H21"
+                                                  Stroke="{StaticResource Tone.F2F6FD}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                                  Stretch="Uniform" Width="16" Height="16"/>
+                                        </Button>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="6"/><ColumnDefinition Width="84"/></Grid.ColumnDefinitions>
+                                            <TextBox x:Name="InviteName" Height="30" VerticalContentAlignment="Center" ToolTip="{DynamicResource Play.InviteHint}"/>
+                                            <TextBox x:Name="InviteTag" Grid.Column="2" Height="30" VerticalContentAlignment="Center" ToolTip="TAG" MaxLength="5"/>
+                                        </Grid>
                                     </DockPanel>
                                 </StackPanel>
                                 <TextBlock x:Name="Hint" Foreground="{StaticResource Tone.BDD0E4}" TextWrapping="Wrap" LineHeight="20"/>

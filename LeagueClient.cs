@@ -102,6 +102,20 @@ public partial class LeagueClient(HttpClient http)
     public Task<string> Phase(CancellationToken token) => Read<string>("lol-gameflow/v1/gameflow-phase", token);
     public Task<ReadyCheck> GetReady(CancellationToken token) => Read<ReadyCheck>(Ready, token);
 
+    // The post-game screens come from two plugins: the end-of-game ceremony and the stats block.
+    public async Task SkipEndGame(string phase, CancellationToken token)
+    {
+        var path = phase switch
+        {
+            "PreEndOfGame" => "lol-pre-end-of-game/v1/skip-pre-end-of-game",
+            "WaitingForStats" or "EndOfGame" => "lol-end-of-game/v1/state/dismiss-stats",
+            _ => throw Changed()
+        };
+        if (await Phase(token) != phase) throw Changed();
+        using var response = await http.PostAsync(path, null, token);
+        response.EnsureSuccessStatusCode();
+    }
+
     public async Task<DraftSession> Session(CancellationToken token)
     {
         var s = await Read<DraftSession>(Select + "session", token);

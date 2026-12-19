@@ -70,7 +70,18 @@ public partial class PlayPane : UserControl
         Modes.SelectionChanged += (_, _) => Update();
         First.SelectionChanged += (_, _) => Update();
         Second.SelectionChanged += (_, _) => Update();
+        DataObject.AddPastingHandler(InviteName, PasteInvite);
+        DataObject.AddPastingHandler(InviteTag, PasteInvite);
         Reset();
+    }
+
+    // A copied Riot ID ("Name#TAG") fills both boxes instead of landing whole in one.
+    void PasteInvite(object sender, DataObjectPastingEventArgs e)
+    {
+        if (e.DataObject.GetData(DataFormats.UnicodeText) is not string text || !Lobby.SplitRiotId(text, out var name, out var tag)) return;
+        InviteName.Text = name;
+        InviteTag.Text = tag;
+        e.CancelCommand();
     }
 
     void ShowModes(PlayQueue[] modes, bool force = false)
@@ -187,8 +198,12 @@ public partial class PlayPane : UserControl
         Find.IsEnabled = inLobby && lobby!.CanSearch && !changed;
         Cancel.Visibility = searching ? Visibility.Visible : Visibility.Collapsed;
         Cancel.IsEnabled = enabled && searching && lobby?.LocalMember.IsLeader == true;
+        // The post-game screens have no lobby to read, so this button does not wait for `ready`.
+        bool ending = phase is "WaitingForStats" or "PreEndOfGame" or "EndOfGame";
+        SkipEnd.Visibility = ending ? Visibility.Visible : Visibility.Collapsed;
+        SkipEnd.IsEnabled = ending && client != null && !busy && !stop.IsCancellationRequested;
         MemberSection.Visibility = inLobby ? Visibility.Visible : Visibility.Collapsed;
-        Invite.IsEnabled = InviteName.IsEnabled = inLobby && lobby?.IsLeader == true;
+        Invite.IsEnabled = InviteName.IsEnabled = InviteTag.IsEnabled = inLobby && lobby?.IsLeader == true;
         var key = lobby == null ? "" : $"{lobby.PartyId}|{lobby.IsLeader}|{string.Join(",", lobby.Members.Select(m => $"{m.SummonerId}:{m.Name}:{m.IsLeader}"))}";
         if (key != membersKey)
         {
@@ -228,7 +243,12 @@ public partial class PlayPane : UserControl
                 if (sender == Leave) await api.LeaveLobby(shown, stop);
                 else if (sender == Find) await api.FindMatch(shown, stop);
                 else if (sender == Cancel) await api.CancelSearch(shown, stop);
-                else if (sender == Invite) { await api.Invite(shown, InviteName.Text, stop); InviteName.Text = ""; }
+                else if (sender == Invite)
+                {
+                    var tag = InviteTag.Text.Trim();
+                    await api.Invite(shown, tag.Length == 0 ? InviteName.Text : $"{InviteName.Text.Trim()}#{tag}", stop);
+                    InviteName.Text = InviteTag.Text = "";
+                }
                 else if (sender == Apply && First.SelectedValue is string first && Second.SelectedValue is string second)
                     await api.SetPositions(shown, first, second, stop);
             }
@@ -242,6 +262,22 @@ public partial class PlayPane : UserControl
             }
         }
         finally { busy = ready = false; Update(); }
+    }
+
+    async void SkipEndGame(object sender, RoutedEventArgs e)
+    {
+        if (client is not { } api || busy || stop.IsCancellationRequested) return;
+        var version = ++revision;
+        busy = true;
+        Feedback.Text = "";
+        Update();
+        try { await api.SkipEndGame(phase, stop); }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or OperationCanceledException or InvalidOperationException)
+        {
+            if (version == revision)
+                Feedback.Text = ex is InvalidOperationException and not ObjectDisposedException ? ex.Message : Lang.T("Play.ActionNotConfirmed");
+        }
+        finally { busy = false; Update(); }
     }
 
     async void KickMember(object sender, RoutedEventArgs e) => await Manage(sender, (api, shown, member) => api.Kick(shown, member.SummonerId, stop));

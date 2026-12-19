@@ -85,6 +85,8 @@ static class PlayChecks
             """, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
         Check(withMembers.IsLeader && withMembers.Members.Length == 2 && withMembers.Members[1].Name == "Other" && !withMembers.Members[1].IsLeader);
         mock.Phase = "Lobby";
+        Check(Lobby.SplitRiotId("River Light#MID", out var idName, out var idTag) && idName == "River Light" && idTag == "MID");
+        Check(!Lobby.SplitRiotId("NoTag", out _, out _) && !Lobby.SplitRiotId("#MID", out _, out _) && !Lobby.SplitRiotId("Name#", out _, out _));
         api.Invite(mock.Party, "Other#TAG", default).GetAwaiter().GetResult();
         Check(mock.Writes.TakeLast(2).First() == "POST /lol-summoner/v2/summoners/names" &&
             mock.Writes.Last() == "POST /lol-lobby/v2/lobby/invitations" &&
@@ -93,7 +95,18 @@ static class PlayChecks
         Check(mock.Writes.Last() == "POST /lol-lobby/v2/lobby/members/9/kick");
         api.Promote(mock.Party, 9, default).GetAwaiter().GetResult();
         Check(mock.Writes.Last() == "POST /lol-lobby/v2/lobby/members/9/promote");
-        Console.WriteLine("Play modes, lobby, positions, matchmaking and stale-state checks passed.");
+        Poll("EndOfGame");
+        Check(Button("SkipEnd").Visibility == Visibility.Visible && Button("SkipEnd").IsEnabled);
+        Click("SkipEnd");
+        Check(mock.Writes.Last() == "POST /lol-end-of-game/v1/state/dismiss-stats");
+        Poll("PreEndOfGame");
+        Click("SkipEnd");
+        Check(mock.Writes.Last() == "POST /lol-pre-end-of-game/v1/skip-pre-end-of-game");
+        Poll("Lobby");
+        Check(Button("SkipEnd").Visibility == Visibility.Collapsed);
+        try { api.SkipEndGame("PreEndOfGame", default).GetAwaiter().GetResult(); throw new Exception("Expected stale phase error."); }
+        catch (InvalidOperationException) { }
+        Console.WriteLine("Play modes, lobby, positions, matchmaking, end-of-game skip and stale-state checks passed.");
     }
 
     class Fake : HttpMessageHandler

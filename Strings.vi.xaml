@@ -753,5 +753,6 @@ Yếu hơn  /  chênh lệch, % thắng, số trận</sys:String>
     <sys:String x:Key="Play.Kick">Đuổi</sys:String>
     <sys:String x:Key="Play.MakeLeader">Chuyển chủ phòng</sys:String>
     <sys:String x:Key="Play.InviteHint">Riot ID để mời (Tên#TAG)</sys:String>
+    <sys:String x:Key="Play.SkipEndGame">Bỏ qua kết thúc trận</sys:String>
     <sys:String x:Key="Lobby.NoPlayer">Không tìm thấy người chơi với Riot ID đó</sys:String>
 </ResourceDictionary>

@@ -753,5 +753,6 @@ Weak against  /  delta, win %, games</sys:String>
     <sys:String x:Key="Play.Kick">Kick</sys:String>
     <sys:String x:Key="Play.MakeLeader">Make leader</sys:String>
     <sys:String x:Key="Play.InviteHint">Riot ID to invite (Name#TAG)</sys:String>
+    <sys:String x:Key="Play.SkipEndGame">Skip end of game</sys:String>
     <sys:String x:Key="Lobby.NoPlayer">No player with that Riot ID</sys:String>
 </ResourceDictionary>
