@@ -352,12 +352,14 @@ public partial class DraftPane : UserControl
         var firstSpell = SpellA.SelectedValue;
         var secondSpell = SpellB.SelectedValue;
         int[] shards = sender == AddPage ? [(int)ShardA.SelectedValue, (int)ShardB.SelectedValue, (int)ShardC.SelectedValue] : [];
-        var prompt = sender == Commit ? Lang.T("Draft.CommitPrompt", Commit.Content, choice?.Title) :
-            sender == AddItems ? Lang.T("Draft.CreateItemSetPrompt", build?.Name) :
-            sender == AddPage ? Lang.T("Draft.CreateRunePagePrompt", build?.Name) :
-            Lang.T("Draft.ApplySpellsPrompt", SpellA.Text, SpellB.Text);
-        if (MessageBox.Show(Window.GetWindow(this), prompt, "Rift Live", MessageBoxButton.YesNo,
-            MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        if (sender != ApplySpells)
+        {
+            var prompt = sender == Commit ? Lang.T("Draft.CommitPrompt", Commit.Content, choice?.Title) :
+                sender == AddItems ? Lang.T("Draft.CreateItemSetPrompt", build?.Name) :
+                Lang.T("Draft.CreateRunePagePrompt", build?.Name);
+            if (MessageBox.Show(Window.GetWindow(this), prompt, "Rift Live", MessageBoxButton.YesNo,
+                MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        }
         await Run(async api =>
         {
             if (sender == Commit && choice != null)

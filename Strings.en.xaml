@@ -222,7 +222,6 @@
     <sys:String x:Key="Draft.CommitPrompt">{0} {1}? This cannot be undone.</sys:String>
     <sys:String x:Key="Draft.CreateItemSetPrompt">Create a new League item set for {0}? Existing sets will not be replaced.</sys:String>
     <sys:String x:Key="Draft.CreateRunePagePrompt">Create and activate a new rune page for {0}? This uses a free page slot.</sys:String>
-    <sys:String x:Key="Draft.ApplySpellsPrompt">Apply {0} and {1} to this champion select?</sys:String>
     <sys:String x:Key="Draft.SpellsApplied">Spells applied.</sys:String>
     <sys:String x:Key="Draft.RunePageCreated">Rune page created.</sys:String>
     <sys:String x:Key="Draft.ItemFileAdded">Item file added. Check the in-game shop for availability.</sys:String>
