@@ -51,6 +51,8 @@ public partial class PlayPane : UserControl
     int revision;
     // Rebuilt only when the party changes, so the buttons do not flicker on every poll.
     string membersKey = "";
+    // The lobby JSON carries no player names, so each id is resolved once per session.
+    readonly Dictionary<long, string> names = [];
 
     record MemberRow(long SummonerId, string Name, Visibility Manage);
 
@@ -104,6 +106,7 @@ public partial class PlayPane : UserControl
         ready = false;
         lobby = null;
         membersKey = "";
+        names.Clear();
         Feedback.Text = "";
         ShowModes(Examples);
         Update();
@@ -139,6 +142,8 @@ public partial class PlayPane : UserControl
             }
             var party = current == "None" ? null : await api.CurrentLobby(token);
             if (revision != version) return;
+            if (party != null) party = await Named(api, party, token);
+            if (revision != version) return;
             if (party?.LocalMember != lobby?.LocalMember || party?.PartyId != lobby?.PartyId || party?.GameConfig != lobby?.GameConfig)
             {
                 First.SelectedValue = party?.LocalMember.FirstPositionPreference;
@@ -159,6 +164,17 @@ public partial class PlayPane : UserControl
     }
 
     static string PollError => Lang.T("Play.PollError");
+
+    async Task<Lobby> Named(LeagueClient api, Lobby shown, CancellationToken token)
+    {
+        foreach (var id in shown.Members.Where(m => string.IsNullOrWhiteSpace(m.SummonerName)).Select(m => m.SummonerId).Distinct())
+        {
+            if (names.ContainsKey(id)) continue;
+            try { names[id] = await api.RiotId(id, token) ?? ""; }
+            catch (Exception ex) when (ex is HttpRequestException or JsonException or OperationCanceledException or InvalidOperationException) { names[id] = ""; }
+        }
+        return shown.WithNames(names);
+    }
 
     // Rebuilt on language change; the chosen positions are kept by role id.
     void FillPositions()

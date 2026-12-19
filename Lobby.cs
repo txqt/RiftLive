@@ -42,6 +42,12 @@ public record Lobby(string? PartyId, LobbyConfig GameConfig, LobbyMember LocalMe
     public bool CanSearch => LocalMember.IsLeader && CanStartActivity;
     public static bool ValidPositions(string? first, string? second) => first != second && IsRole(first) && IsRole(second);
     static bool IsRole(string? role) => role is "TOP" or "JUNGLE" or "MIDDLE" or "BOTTOM" or "UTILITY";
+    // The lobby endpoint returns an empty summonerName; resolved Riot IDs are filled in by id.
+    public Lobby WithNames(IReadOnlyDictionary<long, string> names) => this with
+    {
+        Members = Members.Select(m => string.IsNullOrWhiteSpace(m.SummonerName) && names.GetValueOrDefault(m.SummonerId) is { Length: > 0 } name
+            ? m with { SummonerName = name } : m).ToArray()
+    };
     // A copied Riot ID reads "Name#TAG"; the tag is optional when the name is unique.
     public static bool SplitRiotId(string? text, out string name, out string tag)
     {
@@ -131,7 +137,17 @@ public partial class LeagueClient
         response.EnsureSuccessStatusCode();
     }
 
-    record SummonerName(long SummonerId, string? DisplayName);
+    record SummonerName(long SummonerId, string? DisplayName, string? GameName = null, string? TagLine = null)
+    {
+        public string? RiotId => !string.IsNullOrWhiteSpace(GameName)
+            ? (string.IsNullOrWhiteSpace(TagLine) ? GameName : $"{GameName}#{TagLine}") : DisplayName;
+    }
+
+    public async Task<string?> RiotId(long summonerId, CancellationToken token)
+    {
+        var player = await Read<SummonerName>($"lol-summoner/v1/summoners/{summonerId}", token);
+        return string.IsNullOrWhiteSpace(player.RiotId) ? null : player.RiotId;
+    }
 
     public async Task FindMatch(Lobby shown, CancellationToken token)
     {

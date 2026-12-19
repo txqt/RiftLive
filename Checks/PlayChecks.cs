@@ -87,6 +87,11 @@ static class PlayChecks
         mock.Phase = "Lobby";
         Check(Lobby.SplitRiotId("River Light#MID", out var idName, out var idTag) && idName == "River Light" && idTag == "MID");
         Check(!Lobby.SplitRiotId("NoTag", out _, out _) && !Lobby.SplitRiotId("#MID", out _, out _) && !Lobby.SplitRiotId("Name#", out _, out _));
+        Check(api.RiotId(9, default).GetAwaiter().GetResult() == "Other#TAG");
+        var unnamed = mock.Party with { Members = [new(9, "", true), new(8, "Known", false)] };
+        Check(unnamed.WithNames(new Dictionary<long, string> { [9] = "Other#TAG" }).Members[0].Name == "Other#TAG" &&
+              unnamed.WithNames(new Dictionary<long, string> { [9] = "Other#TAG" }).Members[1].Name == "Known" &&
+              unnamed.WithNames(new Dictionary<long, string>()).Members[0].Name == "#9");
         api.Invite(mock.Party, "Other#TAG", default).GetAwaiter().GetResult();
         Check(mock.Writes.TakeLast(2).First() == "POST /lol-summoner/v2/summoners/names" &&
             mock.Writes.Last() == "POST /lol-lobby/v2/lobby/invitations" &&
@@ -129,6 +134,7 @@ static class PlayChecks
             object data = path switch
             {
                 "/lol-gameflow/v1/gameflow-phase" => Phase,
+                _ when path.StartsWith("/lol-summoner/v1/summoners/") => new { summonerId = 9, gameName = "Other", tagLine = "TAG" },
                 "/lol-lobby/v2/lobby" => Party,
                 "/lol-game-queues/v1/queues" => new PlayQueue[]
                 {

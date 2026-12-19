@@ -104,7 +104,7 @@
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
                                     <DockPanel Margin="0,6,0,0">
-                                        <Button x:Name="Invite" DockPanel.Dock="Right" Click="Act" Width="34" Height="30" Margin="6,0,0,0"
+                                        <Button x:Name="Invite" DockPanel.Dock="Right" Click="Act" Width="34" Height="30" Padding="0" Margin="6,0,0,0"
                                                 ToolTip="{DynamicResource Play.InviteHint}" AutomationProperties.Name="{DynamicResource Play.InviteHint}">
                                             <Path Data="M7,2 A4,4 0 1 1 7,10 A4,4 0 1 1 7,2 M1,17 C1,13 4,11 7,11 C10,11 13,13 13,17 M17,5 V13 M13,9 H21"
                                                   Stroke="{StaticResource Tone.F2F6FD}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
