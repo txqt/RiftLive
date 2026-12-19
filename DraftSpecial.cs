@@ -28,7 +28,7 @@ public partial class DraftPane
     {
         if (busy || session is not { Source: "aram-mayhem" } s) return;
         preferOpgg = !preferOpgg;
-        MayhemSource.Content = preferOpgg ? "Prefer: OP.GG" : "Prefer: Blitz.gg";
+        MayhemSource.Content = preferOpgg ? Lang.T("Draft.PreferOpgg") : Lang.T("Draft.PreferBlitz");
         RefreshTiers(s);
         ShowOptions(s);
     }
@@ -46,7 +46,7 @@ public partial class DraftPane
     {
         MayhemSource.Visibility = When(s.Source == "aram-mayhem");
         if (tierKey != (s.GameId, s.Source)) RefreshTiers(s);
-        if (s.Subset) PhaseLabel.Text = s.Mode + (s.Choosing ? "  /  Champion select" : "  /  Build");
+        if (s.Subset) PhaseLabel.Text = s.Mode + (s.Choosing ? Lang.T("Draft.ChampionSelectSuffix") : Lang.T("Draft.BuildSuffix"));
         else if (Meta.BotRift(s.QueueId)) PhaseLabel.Text = s.Mode + "  /  " + PhaseLabel.Text;
         SearchPanel.Visibility = When(!s.Subset && !s.Locked);
         ChoicePanel.Visibility = When(s.Choosing);
@@ -54,10 +54,11 @@ public partial class DraftPane
         DraftAdvice.Visibility = When(!s.Choosing && (s.Subset || s.Locked));
         NormalTeams.Visibility = When(!s.Subset);
         ShowOptions(s);
+        LoadSkins(s);
         BenchSection.Visibility = When(s.BenchEnabled && Bench.HasItems);
         Damage.Text = History?.Estimate(s.MyTeam.Select(p => p.ChampionId), s.QueueId) ?? "";
         if (History != null && s.TheirTeam.Any(p => p.ChampionId > 0))
-            Damage.Text += "\nOpponents · " + History.Estimate(s.TheirTeam.Select(p => p.ChampionId), s.QueueId);
+            Damage.Text += Lang.T("Draft.OpponentsPrefix") + History.Estimate(s.TheirTeam.Select(p => p.ChampionId), s.QueueId);
         Advice.SetAllies(s.MyTeam.Where(p => p.CellId != s.LocalPlayerCellId && p.ChampionId > 0).Select(p => p.ChampionId).ToArray());
         var id = s.Me?.ChampionId ?? 0;
         if (s.Locked && adviceKey != (s.GameId, id))
@@ -67,19 +68,24 @@ public partial class DraftPane
             if (client != null) _ = Recommend(s, id);
         }
         else if (!s.Locked && adviceKey != null) { suggestion = null; adviceKey = null; Advice.Clear(); }
+        // The overlay can only read cached stats, so warm every champion this player could end up on:
+        // the assigned one and the bench (a swap is common in ARAM), not only once the pick is locked.
+        if (s.Source == "aram-mayhem")
+            foreach (var champion in new[] { id }.Concat((s.BenchChampions ?? []).Select(b => b.ChampionId)).Where(c => c > 0).Distinct())
+                _ = MayhemAugment.Prefetch(champion, stop);
     }
 
     async Task GetTiers(DraftSession s, int request)
     {
         try
         {
-            if (s.Source == "aram-mayhem") TierSource.Text = "Loading tiers…";
+            if (s.Source == "aram-mayhem") TierSource.Text = Lang.T("Draft.LoadingTiers");
             var rows = await Meta.Tiers(s.Source!, stop, preferOpgg);
             if (request == tierRequest) SetTiers(s, rows);
         }
         catch (Exception ex) when (AdviceView.Unavailable(ex))
         {
-            if (request == tierRequest && session?.Source == "aram-mayhem") TierSource.Text = "Tiers unavailable";
+            if (request == tierRequest && session?.Source == "aram-mayhem") TierSource.Text = Lang.T("Draft.TiersUnavailable");
         }
     }
 
@@ -87,7 +93,7 @@ public partial class DraftPane
     {
         if (session?.GameId != s.GameId || stop.IsCancellationRequested) return;
         if (s.Source == "aram-mayhem" && standings.Length > 0)
-            TierSource.Text = "Tiers: " + standings[0].Provider;
+            TierSource.Text = Lang.T("Draft.Tiers", standings[0].Provider);
         foreach (var standing in standings) tiers[standing.Id] = standing;
         ShowOptions(session);
     }
@@ -95,16 +101,16 @@ public partial class DraftPane
     void ShowOptions(DraftSession s)
     {
         string Tier(int id) => tiers.TryGetValue(id, out var info) ? $"{info.Grade}  ·  #{info.Rank}" : "";
-        Row Champion(int id) => new(id, Loadout.Champions.GetValueOrDefault(id)?.Name ?? $"Champion {id}",
+        Row Champion(int id) => new(id, Loadout.Champions.GetValueOrDefault(id)?.Name ?? Lang.T("Draft.ChampionId", id),
             Tier(id), Loadout.Champions.GetValueOrDefault(id));
         Option Ally(DraftPlayer p)
         {
             var row = TeamRow(p, s.LocalPlayerCellId, true);
-            if (s.Subset) row = row with { Hint = (p == s.Me ? "You  " : "") + Tier(p.ChampionId) };
+            if (s.Subset) row = row with { Hint = (p == s.Me ? Lang.T("Draft.YouShort") : "") + Tier(p.ChampionId) };
             var (action, caption) = s.Contract(p.CellId)?.State switch
             {
-                "AVAILABLE" => ("request", "Trade"), "RECEIVED" => ("accept", "Accept"),
-                "SENT" => ("cancel", "Cancel"), _ => ("", "")
+                "AVAILABLE" => ("request", Lang.T("Draft.TradeRequest")), "RECEIVED" => ("accept", Lang.T("Draft.TradeAccept")),
+                "SENT" => ("cancel", Lang.T("Draft.TradeCancel")), _ => ("", "")
             };
             return new(row, action, p.CellId, caption);
         }
@@ -117,8 +123,8 @@ public partial class DraftPane
         Update(Bench, (s.BenchChampions ?? []).Where(b => b.ChampionId > 0).Select(b =>
             new Option(Champion(b.ChampionId), s.OnBench(b.ChampionId) ? "bench" : "", b.ChampionId, "", Direct: true)));
         Update(Offers, s.Offers.Select(id => new Option(Champion(id), "pick", id, "", s.Turn?.Type == "pick")));
-        OfferHint.Text = s.Offers.Length == 0 ? "Waiting for your choices from League. Pick in League if they don't appear." :
-            "Confirm a card to lock in." + (tiers.Count > 0 && s.Source != "aram-mayhem" ? "   ·   Tiers by OP.GG" : "");
+        OfferHint.Text = s.Offers.Length == 0 ? Lang.T("Draft.WaitingChoices") :
+            Lang.T("Draft.ConfirmCard") + (tiers.Count > 0 && s.Source != "aram-mayhem" ? Lang.T("Draft.TiersByOpgg") : "");
     }
 
     async void Special(object sender, RoutedEventArgs e)
@@ -128,17 +134,32 @@ public partial class DraftPane
         if (action == "") return;
         string prompt = action switch
         {
-            "pick" => "Lock in", "request" => "Request a trade for", "accept" => "Accept trade for",
-            "cancel" => "Cancel trade for", "decline" => "Decline trade for", _ => "Swap for"
+            "pick" => Lang.T("Draft.LockIn"), "request" => Lang.T("Draft.RequestTradeFor"), "accept" => Lang.T("Draft.AcceptTradeFor"),
+            "cancel" => Lang.T("Draft.CancelTradeFor"), "decline" => Lang.T("Draft.DeclineTradeFor"), _ => Lang.T("Draft.SwapFor")
         };
-        if (!target.Direct && MessageBox.Show(Window.GetWindow(this), $"{prompt} {target.Player.Title}?", "Rift Live",
+        // Picking an offered champion needs no confirmation; the client rejects it out of turn anyway.
+        if (!target.Direct && action != "pick" && MessageBox.Show(Window.GetWindow(this), Lang.T("Draft.SwapPrompt", prompt, target.Player.Title), "Rift Live",
             MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        bool sent = false;
         await Run(async api =>
         {
             if (action == "pick") await api.Choose(shown, target.Target, true, stop);
             else await api.Swap(shown, target.Target, action, stop);
-            Feedback.Text = "Request sent. Waiting for League.";
+            sent = true;
+            Feedback.Text = Lang.T("Draft.RequestSent");
         });
+        if (sent && action == "bench") _ = WatchSwap(shown.GameId, target.Target, ++swapRequest);
+    }
+
+    int swapRequest;
+
+    // The game can accept a bench swap and return the old champion a moment later; say so instead of silently reverting.
+    async Task WatchSwap(long game, int target, int request)
+    {
+        try { await Task.Delay(4000, stop); }
+        catch (OperationCanceledException) { return; }
+        if (request != swapRequest || session is not { } now || now.GameId != game || now.Me?.ChampionId == target) return;
+        Feedback.Text = Lang.T("Draft.SwapRefused");
     }
 
     void SelectRecommendation(Advice data, Recommendation row, bool pro)
@@ -146,7 +167,7 @@ public partial class DraftPane
         if (session is not { Locked: true, Active: true } draft || draft.Me?.ChampionId != data.Id || data.Mode != draft.Source || busy) return;
         if (!data.CanImport || pro && data.Mode != "ranked")
         {
-            Feedback.Text = "View only. This build is not for the current queue.";
+            Feedback.Text = Lang.T("Draft.ViewOnly");
             return;
         }
         if (row.Spells.Length == 2 && !pro)
@@ -154,11 +175,11 @@ public partial class DraftPane
             var pair = Options.Arrange(row.Spells);
             SpellA.SelectedValue = pair[0];
             SpellB.SelectedValue = pair[1];
-            Feedback.Text = "Pair selected. Press Apply spells to confirm.";
+            Feedback.Text = Lang.T("Draft.PairSelected");
             return;
         }
         var build = Loadout.Suggested(data.Id, row.Items, []) with { Name = $"{row.Kind} · {Loadout.Champions[data.Id].Name}" };
-        if (build.Items.Length == 0) { Feedback.Text = "No purchasable items in this row."; return; }
+        if (build.Items.Length == 0) { Feedback.Text = Lang.T("Draft.NoPurchasableItems"); return; }
         ShowBuilds(true);
         if (pro && row.Spells.Length == 2)
         {
@@ -168,8 +189,8 @@ public partial class DraftPane
         }
         Build.ItemsSource = Build.Items.Cast<PlayerBuild>().Prepend(build).ToArray();
         Build.SelectedIndex = 0;
-        Feedback.Text = pro && row.Spells.Length == 2 ? "Items and spells selected. Confirm each separately." :
-            "Purchasable items selected. Press Add item set to confirm.";
+        Feedback.Text = pro && row.Spells.Length == 2 ? Lang.T("Draft.ItemsAndSpellsSelected") :
+            Lang.T("Draft.PurchasableItemsSelected");
     }
 
     public void ShowSuggestion(Advice data)
@@ -187,7 +208,7 @@ public partial class DraftPane
         if (shown.Source == null)
         {
             Advice.Clear();
-            Advice.Source.Text = "No verified guide for this queue.";
+            Advice.Source.Text = Lang.T("Draft.NoVerifiedGuide");
             return;
         }
         var lane = Meta.Lane(shown.Me?.AssignedPosition);
@@ -196,7 +217,7 @@ public partial class DraftPane
         if (Meta.BotRift(shown.QueueId)) return;
         if (data != null && !data.AutoEligible && enabled.Any)
         {
-            Feedback.Text = "This mode is view-only for recommendations.";
+            Feedback.Text = Lang.T("Draft.ViewOnlyMode");
             return;
         }
         if (data == null || !shown.Active || session?.Active != true || adviceKey != (shown.GameId, id) ||
@@ -208,7 +229,7 @@ public partial class DraftPane
             catch (Exception ex) when (AdviceView.Unavailable(ex)) { }
             if (adviceKey != (shown.GameId, id) || stop.IsCancellationRequested) return;
         }
-        if (busy) { Feedback.Text = "Auto-import skipped during a manual action."; return; }
+        if (busy) { Feedback.Text = Lang.T("Draft.AutoImportSkipped"); return; }
         await Run(async api =>
         {
             var options = new ImportOptions(enabled.Items && AutoItems.IsChecked == true,

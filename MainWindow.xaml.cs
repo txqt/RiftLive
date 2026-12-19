@@ -9,6 +9,14 @@ namespace RiftLive;
 
 public class App : Application
 {
+    // English is the default, also when no window is created (checks use the models directly).
+    public App()
+    {
+        Lang.Apply("en");
+        // XAML refers to the colour tokens by StaticResource, so they must be in the application resources.
+        Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/RiftLive;component/Palette.xaml", UriKind.Relative) });
+    }
+
     [STAThread]
     public static void Main() => new App().Run(new MainWindow(Preferences.FilePath));
 
@@ -26,12 +34,19 @@ public partial class MainWindow : Window
     readonly Overlay overlay;
     readonly System.Windows.Threading.DispatcherTimer toastTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     MatchTracker tracker = new();
+    Match? displayMatch;
+    bool displayDemo;
     bool preview;
-    string waitingMessage = DefaultMessage;
-    const string DefaultMessage = "Start a match on this PC to track your stats and see both teams side by side.";
+    bool rebinding;
+    // Kept as a factory so the text follows a language change.
+    Func<string> waitingMessage = () => DefaultMessage;
+    static string DefaultMessage => Lang.T("Shell.DefaultMessage");
 
     public MainWindow(string? preferences = null)
     {
+        // The language must be applied before the XAML loads, so DynamicResource keys resolve.
+        try { Lang.Apply(preferences == null ? null : Preferences.Load(preferences).Language); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { Lang.Apply(null); }
         InitializeComponent();
         overlay = new Overlay(this);
         toastTimer.Tick += (_, _) => { toastTimer.Stop(); ToastPanel.Visibility = Visibility.Collapsed; };
@@ -47,6 +62,28 @@ public partial class MainWindow : Window
         PopupSetting.Unchecked += (_, _) => Draft.ShowInvitation = false;
         PopupSetting.Checked += (_, _) => Draft.ShowInvitation = true;
         Configure(preferences);
+        // Strings set from code (status, post-game placeholders) refresh when the language changes.
+        Lang.Changed += () =>
+        {
+            Display(displayMatch, displayDemo);
+            ShowResult();
+            // Re-bind so computed labels (titles, sides, performance, queue names) re-evaluate in the new language.
+            if (Official.DataContext is Result result) Official.DataContext = result with { };
+            if (RecapView.DataContext is Recap recap) RecapView.DataContext = recap with { };
+            if (Recent.ItemsSource is IEnumerable<Result> games)
+            {
+                var index = Recent.SelectedIndex;
+                rebinding = true;
+                try
+                {
+                    Recent.ItemsSource = games.Select(g => g with { }).ToArray();
+                    Recent.SelectedIndex = index;
+                }
+                finally { rebinding = false; }
+            }
+            if (Recent.SelectedItem is Result selected && Draft.History is { } history && history.Support.Relevant(selected))
+                _ = LoadSupport(selected, history);
+        };
         LibraryTab.Checked += (_, _) => Guide.ShowBuilds(false);
         BuildTab.Checked += (_, _) => Guide.ShowBuilds(true);
         foreach (var tab in new[] { LibraryTab, BuildTab })
@@ -76,8 +113,8 @@ public partial class MainWindow : Window
             {
                 entered = frame.GameId;
                 if (preview) Display(null);
-                Status.Text = "Champion Select";
-                Status.Foreground = (Brush)Resources["Mint"];
+                Status.Text = Lang.T("Shell.StatusChampionSelect");
+                Status.Foreground = Palette.Brush("Accent.Teal");
             }
             if (focused == frame.GameId || frame.GameId <= 0 || frame.IsSpectating ||
                 FocusOnLock.IsChecked == true && !frame.Locked) return;
@@ -139,7 +176,7 @@ public partial class MainWindow : Window
     void FindChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
     {
         string text = Find.Text.Trim();
-        Hits.ItemsSource = text.Contains('#') ? new[] { new Hit("Profile  /  " + text, null) } :
+        Hits.ItemsSource = text.Contains('#') ? new[] { new Hit(Lang.T("Shell.ProfileHit", text), null) } :
             GuidePane.Catalog.Where(x => x.Name.Contains(text, StringComparison.OrdinalIgnoreCase)).Take(12)
                 .Select(x => new Hit(x.Kind + "  /  " + x.Name, x)).ToArray();
         if (Hits.Items.Count > 0) Hits.SelectedIndex = 0;
@@ -176,7 +213,7 @@ public partial class MainWindow : Window
             while (!stop.IsCancellationRequested)
             {
                 Match? match = null;
-                waitingMessage = DefaultMessage;
+                waitingMessage = () => DefaultMessage;
                 try
                 {
                     var requestedRoster = roster;
@@ -187,13 +224,13 @@ public partial class MainWindow : Window
                 catch (HttpRequestException ex)
                 {
                     if (ex.HttpRequestError == HttpRequestError.SecureConnectionError)
-                        waitingMessage = "Could not verify the game certificate. Check your system clock and game installation.";
+                        waitingMessage = () => Lang.T("Shell.CertificateFailed");
                     else if (ex.StatusCode != null)
-                        waitingMessage = $"The game client returned HTTP {(int)ex.StatusCode}. Retrying automatically.";
+                        waitingMessage = () => Lang.T("Shell.GameHttp", (int)ex.StatusCode);
                 }
                 catch (OperationCanceledException) when (!stop.IsCancellationRequested) { }
-                catch (JsonException) { waitingMessage = "Waiting for complete player data from the game client."; }
-                catch (NotSupportedException ex) { waitingMessage = ex.Message; }
+                catch (JsonException) { waitingMessage = () => Lang.T("Shell.WaitingPlayerData"); }
+                catch (NotSupportedException ex) { var message = ex.Message; waitingMessage = () => message; }
 
                 if (match != null && roster != null) match = Enrich(match, roster);
                 if (tracker.Observe(match) is Recap recap)
@@ -223,7 +260,7 @@ public partial class MainWindow : Window
         catch (Exception ex) when (History.Missing(ex) || ex is IOException or UnauthorizedAccessException)
         {
             if (connected == api && !stop.IsCancellationRequested)
-                LookupPane.Feedback.Text = "Could not confirm LP history. Refresh My League to retry.";
+                LookupPane.Feedback.Text = Lang.T("Shell.LpHistoryFailed");
         }
     }
 
@@ -314,7 +351,7 @@ public partial class MainWindow : Window
         if (game.Mine > 0 && match.Me != null && match.Me.ChampionId != game.Mine) return match;
         Draft.History?.Support.Observe(game.GameId, game.Mine, match);
         if (match.Me != null && game.GameId > 0 && game.Mine == match.Me.ChampionId && match.Defenses != "" && Draft.History is { } history)
-            history.Snapshots[game.GameId] = "Last live sample · " + match.Defenses;
+            history.Snapshots[game.GameId] = match.Defenses;
         Team Fill(Team team) => team with
         {
             Players = team.Players.Select(p => p with { Detail = Details(game, p.ChampionId, game.PlayerDetail(p)) }).ToArray(),
@@ -351,16 +388,21 @@ public partial class MainWindow : Window
 
     async void SelectGame(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
+        if (rebinding) return;
         SupportText.Text = "";
         Official.DataContext = Recent.SelectedItem;
-        CopyGame.Content = "Copy summary";
-        CopyCard.Content = "Copy image";
+        CopyGame.Content = Lang.T("Post.CopySummary");
+        CopyCard.Content = Lang.T("Post.CopyImage");
         if (Recent.SelectedItem is Result result && result.Game.Participants.Any(p => p.Stats.AugmentIds.Any()))
             _ = NameAugments(result);
         ShowResult();
-        if (Recent.SelectedItem is not Result selected || Draft.History is not { } history ||
-            !history.Support.Relevant(selected)) return;
-        SupportText.Text = "Checking support item timings…";
+        if (Recent.SelectedItem is Result selected && Draft.History is { } history) await LoadSupport(selected, history);
+    }
+
+    async Task LoadSupport(Result selected, History history)
+    {
+        if (!history.Support.Relevant(selected)) return;
+        SupportText.Text = Lang.T("Shell.CheckingSupport");
         try
         {
             var report = await history.Support.Load(selected, stop.Token);
@@ -371,15 +413,21 @@ public partial class MainWindow : Window
 
     void CopyName(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
-        if (sender is not FrameworkElement { DataContext: Player player }) return;
+        var name = (sender as FrameworkElement)?.DataContext switch
+        {
+            Player player => player.CopyName,
+            FinishedPlayer finished => finished.CopyName,
+            _ => null
+        };
+        if (name == null) return;
         try
         {
-            Clipboard.SetText(player.CopyName);
-            Toast($"Copied {player.CopyName}");
+            Clipboard.SetText(name);
+            Toast(Lang.T("Shell.Copied", name));
         }
         catch (System.Runtime.InteropServices.COMException)
         {
-            Toast("Could not copy the player name");
+            Toast(Lang.T("Shell.CopyFailed"));
         }
     }
 
@@ -408,14 +456,14 @@ public partial class MainWindow : Window
         Recent.Visibility = live ? Visibility.Hidden : Visibility.Visible;
         RecapView.Visibility = live && RecapView.DataContext is Recap ? Visibility.Visible : Visibility.Collapsed;
         NoRecap.Visibility = official || RecapView.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
-        NoRecap.Text = live ? "No live snapshot yet" : "Waiting for League Client match history";
+        NoRecap.Text = live ? Lang.T("Post.NoSnapshot") : Lang.T("Post.WaitingHistory");
     }
 
     void CopyResult(object sender, RoutedEventArgs e)
     {
         if (Official.DataContext is not Result result) return;
-        try { Clipboard.SetText(result.Share); CopyGame.Content = "Copied"; }
-        catch (System.Runtime.InteropServices.COMException) { CopyGame.Content = "Retry copy"; }
+        try { Clipboard.SetText(result.Share); CopyGame.Content = Lang.T("Post.Copied"); }
+        catch (System.Runtime.InteropServices.COMException) { CopyGame.Content = Lang.T("Post.RetryCopy"); }
     }
 
     public System.Windows.Media.Imaging.BitmapSource CardImage()
@@ -437,10 +485,10 @@ public partial class MainWindow : Window
         try
         {
             Clipboard.SetImage(CardImage());
-            CopyCard.Content = "Image copied";
+            CopyCard.Content = Lang.T("Post.ImageCopied");
         }
         catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidOperationException)
-        { CopyCard.Content = "Retry image"; }
+        { CopyCard.Content = Lang.T("Post.RetryImage"); }
     }
 
     void TogglePreview(object sender, RoutedEventArgs e) =>
@@ -448,6 +496,8 @@ public partial class MainWindow : Window
 
     public void Display(Match? match, bool demo = false)
     {
+        displayMatch = match;
+        displayDemo = demo;
         if (match != null && !demo && (preview || DataContext == null) && DraftTab.IsChecked == true) LiveTab.IsChecked = true;
         preview = demo;
         DataContext = match;
@@ -463,7 +513,7 @@ public partial class MainWindow : Window
                 Picks = ids.Select(id => new { Entry = Loadout.Champions.GetValueOrDefault(id), Info = Details(current, id, current.Details.GetValueOrDefault(id)) })
             };
             LoadingTeams.ItemsSource = current.Teams.Select((team, index) =>
-                Side(team.Label, index % 2 == 0 ? "#75B6FF" : "#FF8291", team.Ids)).ToArray();
+                Side(team.Label, index % 2 == 0 ? Palette.Hex("Accent.Blue") : Palette.Hex("Accent.Red"), team.Ids)).ToArray();
             if (current.Mine > 0 && LoadingAdvice.Header.Text == "")
                 _ = LoadingAdvice.Load(current.Mine, Meta.ModeFor(current.QueueId), "", stop.Token, current.QueueId);
         }
@@ -474,8 +524,8 @@ public partial class MainWindow : Window
         Personal.Visibility = match?.Me == null ? Visibility.Collapsed : Visibility.Visible;
         NoPlayer.Visibility = match != null && match.Me == null ? Visibility.Visible : Visibility.Collapsed;
         ExitDemo.Visibility = demo ? Visibility.Visible : Visibility.Collapsed;
-        Message.Text = waitingMessage;
-        Status.Text = demo ? "Demo data" : Draft.InSelect ? "Champion Select" : loading ? "Match loading" : match == null ? "Waiting for a match" : "Live match";
-        Status.Foreground = demo ? Brushes.Khaki : (Brush)Resources[match == null && !Draft.InSelect ? "Muted" : "Mint"];
+        Message.Text = waitingMessage();
+        Status.Text = demo ? Lang.T("Shell.StatusDemo") : Draft.InSelect ? Lang.T("Shell.StatusChampionSelect") : loading ? Lang.T("Shell.StatusLoading") : match == null ? Lang.T("Shell.StatusWaiting") : Lang.T("Shell.StatusLive");
+        Status.Foreground = demo ? Brushes.Khaki : Palette.Brush(match == null && !Draft.InSelect ? "Accent.Neutral" : "Accent.Teal");
     }
 }

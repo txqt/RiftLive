@@ -27,12 +27,12 @@ public class ClassicPlan
                     if (string.IsNullOrWhiteSpace(m.Name) || m.MaxRank is < 1 or > 30 || entry.Group != tree.Name ||
                         entry.Tier is < 1 or > 6 || entry.Tier != m.RowIndex + 1 || row.PointsRequired != 4 * m.RowIndex ||
                         entries.ContainsKey(m.Id)) throw new FormatException();
-                    var detail = $"{entry.Group}   ·   Row {entry.Tier}   ·   Max {entry.Max}";
+                    var detail = Lang.T("Plan.Row", Meta.MasteryGroup(entry.Group), entry.Tier, entry.Max);
                     if (entry.Requires != 0)
                     {
                         if (!entries.TryGetValue(entry.Requires, out var parent) || parent.Group != entry.Group || parent.Tier >= entry.Tier)
                             throw new FormatException();
-                        detail += $"   ·   Requires {parent.Name} ×{parent.Max}";
+                        detail += Lang.T("Plan.Requires", parent.Name, parent.Max);
                     }
                     entries.Add(m.Id, entry with { Detail = detail });
                 }

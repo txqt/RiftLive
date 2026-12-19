@@ -11,18 +11,19 @@ public record Rank(string QueueType, string Tier, [property: JsonPropertyName("r
     int LeaguePoints, int Wins, int Losses)
 {
     public string Label => $"{Tier} {RankName}  ·  {LeaguePoints} LP";
-    public string Record => Wins + Losses == 0 ? "No ranked matches" :
-        $"{Wins}W  {Losses}L  ·  {100.0 * Wins / (Wins + Losses):0.#}% win rate";
+    public string Record => Wins + Losses == 0 ? Lang.T("Common.NoRankedMatches") :
+        Lang.T("Profile.Record", Wins, Losses, (100.0 * Wins / (Wins + Losses)).ToString("0.#"));
 }
 
-public record RecentGame(string Champion, bool Won, string Queue, DateTimeOffset Played, long Seconds,
+public record RecentGame(string Champion, bool Won, int QueueId, DateTimeOffset Played, long Seconds,
     Scores Stats, int Gold, Participant[] Players)
 {
+    public string Queue => Meta.QueueLabel(QueueId);
     public ImageSource? Portrait => Portraits.Get(null, Champion);
     public string Initial => Champion[..1];
-    public string Result => Won ? "Victory" : "Defeat";
-    public string Color => Won ? "#56E2C6" : "#FF8291";
-    public string Date => Played.LocalDateTime.ToString("MMM d, yyyy · HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+    public string Result => Won ? Lang.T("Post.Victory") : Lang.T("Post.Defeat");
+    public string Color => Won ? Palette.Hex("Accent.Teal") : Palette.Hex("Accent.Red");
+    public string Date => Played.LocalDateTime.ToString("MMM d, yyyy · HH:mm", Lang.Culture);
     public string Duration => $"{Seconds / 60}:{Seconds % 60:00}";
     public string Pace => Seconds == 0 ? "—" : $"{Stats.CreepScore * 60.0 / Seconds:0.0} CS/min";
     public Result? Source { get; init; }
@@ -36,17 +37,17 @@ public record Participant(string Puuid, string ChampionName, bool Win, int Kills
 {
     public Scores Stats => new(Kills, Deaths, Assists, TotalMinionsKilled + NeutralMinionsKilled);
     public string? LocalLabel { get; init; }
-    public string Name => LocalLabel ?? (string.IsNullOrEmpty(RiotIdGameName) ? "Unknown player" :
+    public string Name => LocalLabel ?? (string.IsNullOrEmpty(RiotIdGameName) ? Lang.T("Common.UnknownPlayer") :
         string.IsNullOrEmpty(RiotIdTagline) ? RiotIdGameName : $"{RiotIdGameName}#{RiotIdTagline}");
     public string Rank { get; init; } = "";
     public System.Windows.Media.ImageSource? Portrait => Portraits.Get(null, ChampionName);
-    public string Summary => $"{Stats.Line}  ·  {Stats.CreepScore} CS  ·  {TotalDamageDealtToChampions:N0} dmg  ·  {GoldEarned:N0} gold";
-    public string TeamColor => TeamId switch { 100 => "#75B6FF", 200 => "#FF8291", _ => "#ABBBCE" };
-    public string RankColor => Rank switch { "MVP" => "#F8CF7D", "SVP" => "#C0C8D4", _ => "#ABBBCE" };
+    public string Summary => Lang.T("Public.Summary", Stats.Line, Stats.CreepScore, TotalDamageDealtToChampions.ToString("N0"), GoldEarned.ToString("N0"));
+    public string TeamColor => TeamId switch { 100 => Palette.Hex("Accent.Blue"), 200 => Palette.Hex("Accent.Red"), _ => Palette.Hex("Accent.Neutral") };
+    public string RankColor => Palette.Hex(Rank switch { "MVP" => "Accent.Gold", "SVP" => "Accent.Silver", _ => "Accent.Neutral" });
     public int PlayerSubteamId { get; init; }
     public int SubteamPlacement { get; init; }
-    public string Team => PlayerSubteamId > 0 ? $"Team {PlayerSubteamId}" + (SubteamPlacement > 0 ? $" · #{SubteamPlacement}" : "") :
-        TeamId switch { 100 => "Blue", 200 => "Red", 0 => "Unknown", _ => $"Team {TeamId}" };
+    public string Team => PlayerSubteamId > 0 ? Lang.T("Post.TeamLabel", PlayerSubteamId) + (SubteamPlacement > 0 ? $" · #{SubteamPlacement}" : "") :
+        TeamId switch { 100 => Lang.T("Common.Blue"), 200 => Lang.T("Common.Red"), 0 => Lang.T("Common.Unknown"), _ => Lang.T("Post.TeamLabel", TeamId) };
 }
 
 public record Profile(string RiotId, string Platform, int Level, Rank? Solo, Rank? Flex, List<RecentGame> Games, string? Warning)
@@ -75,7 +76,7 @@ public class RiotApi(HttpClient client)
 
     public async Task CheckAccess(string platform, string key, CancellationToken token)
     {
-        if (!Regions.ContainsKey(platform)) throw new ArgumentException("Select a League server.");
+        if (!Regions.ContainsKey(platform)) throw new ArgumentException(Lang.T("Riot.SelectServer"));
         var response = await Get<JsonDocument>(platform.ToLowerInvariant(), "lol/status/v4/platform-data", key, token);
         using (response)
         {
@@ -87,7 +88,7 @@ public class RiotApi(HttpClient client)
     async Task<T> Get<T>(string cluster, string path, string key, CancellationToken token) where T : class
     {
         if (string.IsNullOrWhiteSpace(key) || key.Any(char.IsControl))
-            throw new ArgumentException("Add a valid Riot API key first.");
+            throw new ArgumentException(Lang.T("Riot.AddKey"));
         if (retryAfter > DateTimeOffset.UtcNow) throw RateLimit();
         var cacheKey = cluster + "/" + path;
         // JsonDocument is excluded: its caller disposes it.
@@ -112,7 +113,7 @@ public class RiotApi(HttpClient client)
     {
         var parts = id.Split('#', StringSplitOptions.TrimEntries);
         if (parts.Length != 2 || parts.Any(p => p.Length is 0 or > 64 || p is "." or ".." || p.Any(char.IsControl)))
-            throw new ArgumentException("Enter a Riot ID including the tag, for example Riverlight#MID.");
+            throw new ArgumentException(Lang.T("Riot.EnterRiotId"));
         return parts;
     }
 
@@ -120,7 +121,7 @@ public class RiotApi(HttpClient client)
     {
         var parts = PlayerId(id);
         if (!Regions.TryGetValue(platform, out var region))
-            throw new ArgumentException("Select a League server.");
+            throw new ArgumentException(Lang.T("Riot.SelectServer"));
         Task<T> Fetch<T>(string host, string path) where T : class => Get<T>(host, path, key, token);
 
         // Account-v1 uses ASIA for SEA players; Match-v5 has its own SEA cluster.
@@ -149,28 +150,23 @@ public class RiotApi(HttpClient client)
                 if (info == null || player == null || string.IsNullOrWhiteSpace(player.ChampionName)
                     || info.GameDuration < 0 || info.GameStartTimestamp is < 0 or > 253402300799999)
                     throw new JsonException();
-                var mode = Meta.BotLabel(info.QueueId) ?? info.QueueId switch
-                {
-                    420 => "Ranked Solo/Duo", 440 => "Ranked Flex", 400 => "Normal Draft", 450 => "ARAM", 2400 => "ARAM Mayhem",
-                    480 => "Swiftplay", 490 => "Quickplay", 710 => "Ranked 5v5", 1700 or 1710 or 1740 or 1750 => "Arena", _ => info.GameMode
-                };
                 var players = info.Participants.OfType<Participant>();
                 if (info.GameMode == "CHERRY" || Meta.ModeFor(info.QueueId) == "arena")
                     players = players.Select(p => p with { TeamId = 0 }).OrderBy(p => p.PlayerSubteamId);
                 else players = players.OrderBy(p => p.TeamId);
-                games.Add(new(player.ChampionName, player.Win, mode, DateTimeOffset.FromUnixTimeMilliseconds(info.GameStartTimestamp),
+                games.Add(new(player.ChampionName, player.Win, info.QueueId, DateTimeOffset.FromUnixTimeMilliseconds(info.GameStartTimestamp),
                     info.GameDuration, player.Stats, player.GoldEarned, players.ToArray()));
             }
         }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.TooManyRequests)
         {
-            warning = $"{ex.Message} Showing {games.Count} loaded games.";
+            warning = Lang.T("Riot.PartialGames", ex.Message, games.Count);
         }
         return new($"{account.GameName}#{account.TagLine}", platform, summoner.SummonerLevel,
             RankFor("RANKED_SOLO_5x5"), RankFor("RANKED_FLEX_SR"), games, warning);
     }
 
     HttpRequestException RateLimit() => new(
-        $"Riot rate limit reached. Try again in {Math.Max(1, Math.Ceiling((retryAfter - DateTimeOffset.UtcNow).TotalSeconds))} seconds.",
+        Lang.T("Riot.RateLimit", Math.Max(1, Math.Ceiling((retryAfter - DateTimeOffset.UtcNow).TotalSeconds))),
         null, HttpStatusCode.TooManyRequests);
 }

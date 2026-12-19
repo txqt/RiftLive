@@ -516,7 +516,7 @@ class Program
                     Check(((ScrollViewer)practiceWindow.FindName("Dashboard")).Visibility == Visibility.Visible);
                     ((RadioButton)practiceWindow.FindName("RecapTab")).IsChecked = true;
                     var previewView = (ScrollViewer)practiceWindow.FindName("RecapView");
-                    var previewSample = new Recap(safe, "Preview from one live sample · match still in progress", new());
+                    var previewSample = new Recap(safe, new());
                     previewView.DataContext = previewSample;
                     ((RadioButton)practiceWindow.FindName("Snapshot")).IsChecked = true;
                     RenderPanel((FrameworkElement)practiceWindow.Content, "practice-snapshot-preview", 1104, 729);
@@ -661,6 +661,14 @@ class Program
         var window = new MainWindow();
         var root = (FrameworkElement)window.Content;
         void Render(string name, int width, int height) => RenderPanel(root, name, width, height);
+        // Same view in Vietnamese: catches missing keys and translated text that no longer fits.
+        void RenderBoth(string name, int width, int height)
+        {
+            Render(name, width, height);
+            Lang.Apply("vi");
+            Render(name + "-vi", width, height);
+            Lang.Apply("en");
+        }
         static void RenderPanel(FrameworkElement root, string name, int width, int height)
         {
             root.Measure(new Size(width, height));
@@ -735,7 +743,7 @@ class Program
                 Check(cards.Items.Count == 0);
                 search.Text = "Anivia";
                 await Wait(() => cards.Items.Count > 0);
-                Render("meta", 1104, 729);
+                RenderBoth("meta", 1104, 729);
                 ((ComboBox)advice.FindName("Sort")).SelectedIndex = 3;
                 await Wait(() => cards.Items.Count > 0);
                 var vs = (ComboBox)advice.FindName("Opponent");
@@ -794,9 +802,9 @@ class Program
                 Check(details.Text.StartsWith("OP.GG · KR"));
                 Console.WriteLine("WPF spectate: " + details.Text.Split('\n')[0]);
                 ((RadioButton)window.FindName("ExploreTab")).IsChecked = true;
-                ((ListBox)explore.FindName("Sections")).SelectedItem = "Mayhem · Augments";
+                ((ListBox)explore.FindName("Sections")).SelectedValue = "Mayhem · Augments";
                 await Wait(() => ((ListBox)explore.FindName("Lines")).Items.Count > 0);
-                Render("explore", 1104, 729);
+                RenderBoth("explore", 1104, 729);
                 var ranked = await Meta.Browse("Ranked · Champion stats", default);
                 Check(ranked.Any(row => row.Champions.Length == 1));
                 var sections = (ListBox)explore.FindName("Sections");
@@ -805,7 +813,7 @@ class Program
                 var contents = (ComboBox)explore.FindName("Contents");
                 foreach (var section in new[] { "New Dawn", "Articles", "News", "Guides", "Mayhem · Update" })
                 {
-                    sections.SelectedItem = section;
+                    sections.SelectedValue = section;
                     await Wait(() => lines.Items.Count > 0);
                     lines.SelectedIndex = 0;
                     ((Button)explore.FindName("Read")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -866,7 +874,7 @@ class Program
             var recent = (ComboBox)window.FindName("Recent");
             recent.ItemsSource = history.Games;
             recent.SelectedIndex = 0;
-            Render("official", 1104, 729);
+            RenderBoth("official", 1104, 729);
             var card = window.CardImage();
             Check(card.PixelWidth > 600 && card.PixelHeight > 150);
             var encoded = new PngBitmapEncoder();
@@ -921,7 +929,7 @@ class Program
         Check(((CheckBox)draftSettings.FindName("AutoSpells")).IsChecked == true);
         var settings = (Border)window.FindName("Settings");
         settings.Visibility = Visibility.Visible;
-        Render("settings", 1104, 729);
+        RenderBoth("settings", 1104, 729);
         var mark = (FrameworkElement)spellSetting.Template.FindName("Mark", spellSetting);
         Check(mark.Visibility == Visibility.Visible);
         spellSetting.IsChecked = false;
@@ -959,6 +967,10 @@ class Program
         var pane = (ProfilePane)window.FindName("LookupPane");
         ((RadioButton)window.FindName("ProfileTab")).IsChecked = true;
         Render("profile", 1104, 729);
+        // Same pane in Vietnamese: catches empty fields from missing keys and text that no longer fits.
+        Lang.Apply("vi");
+        Render("profile-vi", 1104, 729);
+        Lang.Apply("en");
         Check((string)((ComboBox)pane.FindName("Platform")).SelectedItem == (detected ?? "VN2"));
         var searchInput = (TextBox)window.FindName("Find");
         var hits = (ListBox)window.FindName("Hits");
@@ -1031,7 +1043,7 @@ class Program
         var view = (ScrollViewer)window.FindName("RecapView");
         view.DataContext = recap;
         view.Visibility = Visibility.Visible;
-        Render("recap", 1104, 729);
+        RenderBoth("recap", 1104, 729);
 
         var guide = (GuidePane)window.FindName("Guide");
         ((RadioButton)window.FindName("LibraryTab")).IsChecked = true;
@@ -1042,15 +1054,15 @@ class Program
         query.Text = "Ahri";
         Check(results.Items.Count == 1 && ((GuideEntry)results.SelectedItem).Details.Length == 5);
         Check(((TextBlock)guide.FindName("Count")).Text.EndsWith("1 result"));
-        Render("library", 1104, 729);
+        RenderBoth("library", 1104, 729);
         query.Text = "";
-        kind.SelectedItem = "Items";
+        kind.SelectedValue = "Items";
         Check(results.Items.Count == 480 && results.Items.Cast<GuideEntry>().All(x => x.Portrait != null));
         query.Text = "Infinity Edge";
         Check(((GuideEntry)results.SelectedItem).Details.Any(x => x.Title == "Recipe"));
         Render("items", 944, 650);
         query.Text = "";
-        kind.SelectedItem = "Runes";
+        kind.SelectedValue = "Runes";
         Check(results.Items.Count == 62 && results.Items.Cast<GuideEntry>().All(r => r.Portrait != null));
         Check(Loadout.Spells.Keys.All(id => Loadout.Spell(id).Portrait != null));
         var spell = (ComboBox)draftSettings.FindName("SpellA");

@@ -8,8 +8,8 @@ public partial record Result
     public string CardScore => Me.Badge == "" ? "" : "Rift Live   ·   " + Me.Badge;
     public Side[] Sides => Game.Participants.GroupBy(Game.Squad)
         .OrderByDescending(g => g.Key > 0 && g.Key == Game.Squad(Me)).ThenBy(g => g.Key)
-        .Select(g => new Side(g.Key == 0 ? "Team unavailable" : (g.Key == Game.Squad(Me) ? "Your team" : "Opponents") +
-            (g.First().Stats.PlayerSubteamId > 0 ? $" · Team {g.Key}" : "") +
+        .Select(g => new Side(g.Key == 0 ? Lang.T("Post.TeamUnavailable") : (g.Key == Game.Squad(Me) ? Lang.T("Post.YourTeam") : Lang.T("Post.Opponents")) +
+            (g.First().Stats.PlayerSubteamId > 0 ? " · " + Lang.T("Post.TeamLabel", g.Key) : "") +
             (g.First().Stats.SubteamPlacement > 0 ? $" · #{g.First().Stats.SubteamPlacement}" : ""), g.ToArray())).ToArray();
 
     public static Result Create(FinishedGame game, FinishedPlayer me, string? live = null)
@@ -28,13 +28,12 @@ public partial record Result
             ? [] : players.OrderByDescending(Score).ThenBy(p => p.ParticipantId).ToArray();
         var mvp = ranks.FirstOrDefault(p => p.Stats.Win == true) ?? ranks.FirstOrDefault();
         var svp = ranks.FirstOrDefault(p => p.Stats.Win != true);
-        string Label(FinishedPlayer p)
+        var rated = players.Select(p =>
         {
             int pos = Array.IndexOf(ranks, p) + 1;
-            return pos == 0 ? "" : $"{(p == mvp ? "MVP" : p == svp ? "SVP" : "#" + pos)} · {Score(p):0.#} pts · {p.Stats.Score.Ratio}";
-        }
-        var rated = players.Select(p => p with { Badge = Label(p),
-            Augments = string.Join(" · ", p.Stats.AugmentIds.Select(id => $"#{id}")) }).ToArray();
+            return p with { Place = pos, Rating = Score(p), Mvp = p == mvp, Svp = p == svp,
+                Augments = string.Join(" · ", p.Stats.AugmentIds.Select(id => $"#{id}")) };
+        }).ToArray();
         var self = rated.FirstOrDefault(p => p.ParticipantId == me.ParticipantId && p.ChampionId == me.ChampionId) ?? me;
         if (self.Timeline == null) self = self with { Timeline = me.Timeline };
         return new(game with { Participants = rated }, self) { LiveStats = live };
@@ -94,15 +93,18 @@ public static class Benchmarks
             if (sample.Length == 0) return;
             double Delta(Func<Totals, int> stat) => stat(current.Me.Stats) * 60.0 / current.Game.GameDuration -
                 sample.Average(x => stat(x.Player.Stats) / x.Minutes);
-            lines.Add($"{label} (n={sample.Length})   ·   CS/min {Delta(s => s.Score.CreepScore):+0.0;-0.0;0}   ·   DMG/min {Delta(s => s.TotalDamageDealtToChampions):+0;-0;0}   ·   Gold/min {Delta(s => s.GoldEarned):+0;-0;0}");
+            lines.Add(Lang.T("Post.BenchmarkLine", label, sample.Length,
+                Delta(s => s.Score.CreepScore).ToString("+0.0;-0.0;0"),
+                Delta(s => s.TotalDamageDealtToChampions).ToString("+0;-0;0"),
+                Delta(s => s.GoldEarned).ToString("+0;-0;0")));
         }
-        Add(current.Me.Champion?.Name ?? "Same champion", p => p.ChampionId == current.Me.ChampionId);
+        Add(current.Me.Champion?.Name ?? Lang.T("Post.SameChampion"), p => p.ChampionId == current.Me.ChampionId);
         var tier = Solo(current, current.Me);
-        if (tier != null) Add("Solo " + tier, _ => true, tier);
+        if (tier != null) Add(Lang.T("Post.SoloTier", tier), _ => true, tier);
         var rank = current.Me.HighestAchievedSeasonTier;
         if (!string.IsNullOrWhiteSpace(rank) && rank is not ("NONE" or "UNRANKED"))
-            Add("Peak " + rank, p => p.HighestAchievedSeasonTier == rank);
-        if (lines.Count == 0) Add("Same queue", _ => true);
-        return lines.Count == 0 ? "No other local matches in this queue." : "vs local history · same queue · player samples\n" + string.Join("\n", lines);
+            Add(Lang.T("Post.PeakTier", rank), p => p.HighestAchievedSeasonTier == rank);
+        if (lines.Count == 0) Add(Lang.T("Post.SameQueue"), _ => true);
+        return lines.Count == 0 ? Lang.T("Post.NoLocalMatches") : Lang.T("Post.BenchmarkHeader") + "\n" + string.Join("\n", lines);
     }
 }

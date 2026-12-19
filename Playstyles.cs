@@ -67,8 +67,8 @@ public static partial class Meta
                 if (start.Length > 0) rows.Add(new("Start", start, [], "", "", null));
                 rows.Add(new("Core", core, [], "", "", null));
                 rows.Add(new("Spells", [], pair, "", "", null));
-                rows.Add(new("Skills", [], [], "Lv 1–18\n" + string.Join("  ", keys.Select(k => " QWER"[k])), "", null));
-                results.Add(new($"{string.Join(" / ", style.Tags)} · {style.Rate:P0} · {style.Games:N0} games", style.Patch, rows.ToArray()));
+                rows.Add(new("Skills", [], [], Lang.T("Advice.SkillLevels") + "\n" + string.Join("  ", keys.Select(k => " QWER"[k])), "", null));
+                results.Add(new($"{string.Join(" / ", style.Tags)} · {style.Rate:P0} · {style.Games:N0} {Lang.T("Advice.Games")}", style.Patch, rows.ToArray()));
             }
         }
         return results.ToArray();

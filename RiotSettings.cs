@@ -23,7 +23,7 @@ public static class RiotSettings
     {
         if (!key.StartsWith("RGAPI-", StringComparison.Ordinal) || !Guid.TryParseExact(key[6..], "D", out _)
             || key.Any(char.IsWhiteSpace))
-            throw new ArgumentException("Enter a Riot API key starting with RGAPI-.");
+            throw new ArgumentException(Lang.T("Riot.KeyFormat"));
         Directory.CreateDirectory(Path.GetDirectoryName(KeyFile)!);
         var lines = File.Exists(KeyFile) ? File.ReadAllLines(KeyFile).ToList() : new List<string>();
         lines.RemoveAll(line => line.Split('=', 2)[0].Trim() == "RIOT_API_KEY");

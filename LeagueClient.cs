@@ -15,7 +15,7 @@ public record ReadyCheck(string State, string PlayerResponse, long? GameId, doub
     public bool SameInvitation(ReadyCheck other) => GameId == other.GameId &&
         (GameId is > 0 || Timer is >= 0 && other.Timer >= Timer);
 }
-public record DraftPlayer(int CellId, int ChampionId, int ChampionPickIntent, string? AssignedPosition, int Spell1Id, int Spell2Id);
+public record DraftPlayer(int CellId, int ChampionId, int ChampionPickIntent, string? AssignedPosition, int Spell1Id, int Spell2Id, int SelectedSkinId = 0);
 public record DraftAction(int Id, int ActorCellId, string Type, bool IsInProgress, bool Completed, int ChampionId);
 public record DraftTimer(string Phase, long AdjustedTimeLeftInPhase);
 public record DraftBans(int[]? MyTeamBans, int[]? TheirTeamBans);
@@ -31,7 +31,7 @@ public record DraftSession(long GameId, int LocalPlayerCellId, DraftPlayer[] MyT
     public bool Locked => Me?.ChampionId > 0 && (Timer.Phase == "FINALIZATION" ||
         Actions.SelectMany(g => g).Any(a => a.ActorCellId == LocalPlayerCellId && a.Type == "pick" && a.Completed));
     public bool Choosing => Subset && !Locked;
-    public string Mode => Meta.BotLabel(QueueId) ?? (Source == null ? "Champion select" : Meta.Label(Source));
+    public string Mode => Meta.BotLabel(QueueId) ?? (Source == null ? Lang.T("Play.PhaseChampSelect") : Meta.Label(Source));
     public string? Source => Meta.ModeFor(QueueId);
     public bool OnBench(int id) => BenchEnabled && Locked && id > 0 && BenchChampions?.Any(b => b.ChampionId == id) == true;
     public Trade? Contract(int cell) => Locked && cell != LocalPlayerCellId && MyTeam.Any(p => p.CellId == cell && p.ChampionId > 0)
@@ -74,7 +74,7 @@ public partial class LeagueClient(HttpClient http)
     public static bool CorruptStorage(Exception error) => error is IOException &&
         error.HResult is unchecked((int)0x80070570) or unchecked((int)0x80070571);
 
-    public const string StorageWarning = "Windows reported file or disk corruption. Stop imports, back up your data and check the drive before restarting Rift Live.";
+    public static string StorageWarning => Lang.T("League.StorageWarning");
 
     public static HttpClient Connect(X509Certificate2 root)
     {
@@ -149,7 +149,7 @@ public partial class LeagueClient(HttpClient http)
         response.EnsureSuccessStatusCode();
     }
 
-    static InvalidOperationException Changed() => new("The client changed. Check your turn and try again.");
+    static InvalidOperationException Changed() => new(Lang.T("League.ClientChanged"));
 
     public async Task<DraftSession> Refresh(DraftSession shown, CancellationToken token)
     {
@@ -177,11 +177,11 @@ public partial class LeagueClient(HttpClient http)
             return;
         }
         var pool = await Read<int[]>(Select + (turn.Type == "pick" ? "pickable" : "bannable") + "-champion-ids", token);
-        if (!pool.Contains(champion)) throw new InvalidOperationException("This champion is unavailable for this action.");
+        if (!pool.Contains(champion)) throw new InvalidOperationException(Lang.T("League.ChampionUnavailable"));
         var current = await Refresh(shown, token);
         if (current.Turn != turn || current.Banned.Contains(champion)) throw Changed();
         if (complete && turn.Type == "pick" && turn.ChampionId != champion)
-            throw new InvalidOperationException("Hover this champion first, then confirm your pick.");
+            throw new InvalidOperationException(Lang.T("League.HoverFirst"));
         using var response = await http.PatchAsJsonAsync(Select + $"session/actions/{turn.Id}",
             new { championId = champion, completed = complete }, token);
         response.EnsureSuccessStatusCode();
@@ -189,7 +189,7 @@ public partial class LeagueClient(HttpClient http)
 
     public async Task SetSpells(DraftSession shown, int first, int second, CancellationToken token)
     {
-        if (first == second || !Loadout.Spells.ContainsKey(first) || !Loadout.Spells.ContainsKey(second)) throw new InvalidOperationException("Choose two different spells.");
+        if (first == second || !Loadout.Spells.ContainsKey(first) || !Loadout.Spells.ContainsKey(second)) throw new InvalidOperationException(Lang.T("League.ChooseTwoSpells"));
         var latest = await Refresh(shown, token);
         if (latest.Me!.Spell1Id != shown.Me!.Spell1Id || latest.Me.Spell2Id != shown.Me.Spell2Id) throw Changed();
         using var response = await http.PatchAsJsonAsync(Select + "session/my-selection",
@@ -197,14 +197,25 @@ public partial class LeagueClient(HttpClient http)
         response.EnsureSuccessStatusCode();
     }
 
+    public Task<CarouselSkin[]> Skins(CancellationToken token) => Read<CarouselSkin[]>(Select + "skin-carousel-skins", token);
+
+    public Task<byte[]> Asset(string path, CancellationToken token) => http.GetByteArrayAsync(path, token);
+
+    public async Task SelectSkin(DraftSession shown, int skinId, CancellationToken token)
+    {
+        await Refresh(shown, token);
+        using var response = await http.PatchAsJsonAsync(Select + "session/my-selection", new { selectedSkinId = skinId }, token);
+        response.EnsureSuccessStatusCode();
+    }
+
     public async Task CreatePage(DraftSession shown, PlayerBuild build, int[] shards, CancellationToken token)
     {
-        if (shown.Source == "classic") throw new InvalidOperationException("Apply Classic runes in League Client.");
+        if (shown.Source == "classic") throw new InvalidOperationException(Lang.T("League.ClassicRunes"));
         var page = Loadout.Page(shown, build, shards);
         await Refresh(shown, token);
         // POST creates a new page. Do not replace/delete an existing page, even when slots are full.
         using var response = await http.PostAsJsonAsync("lol-perks/v1/pages", page, token);
         if (!response.IsSuccessStatusCode)
-            throw new InvalidOperationException("Page not created. Check for a free rune slot, duplicate name or invalid runes in League.");
+            throw new InvalidOperationException(Lang.T("League.PageNotCreated"));
     }
 }

@@ -57,17 +57,24 @@ public partial class GuidePane : UserControl
     public GuidePane()
     {
         InitializeComponent();
-        Kind.ItemsSource = new[] { "Champions", "Items", "Runes" };
+        Lang.Changed += () =>
+        {
+            FillKind();
+            Filter(this, new RoutedEventArgs());
+            RefreshChoiceTitles();
+        };
+        Kind.SelectedValuePath = "Tag";
+        FillKind();
         Kind.SelectedIndex = 0;
         Results.SelectionChanged += (_, _) => Info.ScrollToTop();
         Champion.ItemsSource = Catalog.Where(e => e.Kind == "Champions");
         var items = Catalog.Where(e => e.Buy).Prepend(Empty).ToArray();
-        for (int i = 1; i <= 6; i++) AddChoice(Items, items, $"Item {i}");
+        for (int i = 1; i <= 6; i++) { int index = i; AddChoice(Items, items, () => Lang.T("Guide.ItemNumber", index)); }
         Primary.ItemsSource = Catalog.Select(e => e.Tree).OfType<string>().Distinct().Order().ToArray();
         Primary.SelectedIndex = 0;
         try { Saved.ItemsSource = PlayerBuild.Read(BuildFile); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
-        { Notice.Text = "Could not read builds.json. The existing file was left untouched."; }
+        { Notice.Text = Lang.T("Guide.BuildsUnreadable"); }
     }
 
     public void ShowBuilds(bool builds)
@@ -76,28 +83,54 @@ public partial class GuidePane : UserControl
         Library.Visibility = builds ? Visibility.Collapsed : Visibility.Visible;
     }
 
+    // Rebuilt on language change; the selected kind is kept by its stable tag.
+    void FillKind()
+    {
+        var selected = Kind.SelectedValue;
+        Kind.ItemsSource = new[] { ("Champions", "Guide.KindChampions"), ("Items", "Guide.KindItems"), ("Runes", "Guide.KindRunes") }
+            .Select(x => Lang.Item(x.Item2, x.Item1)).ToArray();
+        if (selected != null) Kind.SelectedValue = selected;
+    }
+
     void Filter(object sender, RoutedEventArgs e)
     {
         var query = Query.Text.Trim();
-        var rows = Catalog.Where(x => x.Kind == (string)Kind.SelectedItem &&
+        var rows = Catalog.Where(x => x.Kind == Kind.SelectedValue as string &&
             (x.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
              || x.Summary.Contains(query, StringComparison.OrdinalIgnoreCase))).ToArray();
         Results.ItemsSource = rows;
         Results.SelectedIndex = rows.Length == 0 ? -1 : 0;
         if (rows.Length > 0) Results.ScrollIntoView(rows[0]);
-        Count.Text = $"Search by name or category · {rows.Length} {(rows.Length == 1 ? "result" : "results")}";
+        Count.Text = Lang.T("Guide.SearchCount", rows.Length, Lang.T(rows.Length == 1 ? "Guide.ResultsOne" : "Guide.ResultsMany"));
     }
 
-    static void AddChoice(Panel target, GuideEntry[] choices, string title)
+    readonly List<(ComboBox Box, Func<string> Title)> choiceTitles = [];
+
+    // The title follows the language: it is refreshed on the existing box, never rebuilt, so selections survive.
+    void AddChoice(Panel target, GuideEntry[] choices, Func<string> title)
     {
         var box = new ComboBox { ItemsSource = choices,
             SelectedValuePath = "Id", IsTextSearchEnabled = true,
-            MaxDropDownHeight = 280, ToolTip = title };
+            MaxDropDownHeight = 280 };
         box.SetResourceReference(ItemsControl.ItemTemplateProperty, "IconChoice");
         TextSearch.SetTextPath(box, "Name");
         box.SelectedIndex = 0;
-        AutomationProperties.SetName(box, title);
+        var text = title();
+        box.ToolTip = text;
+        AutomationProperties.SetName(box, text);
+        choiceTitles.Add((box, title));
         target.Children.Add(box);
+    }
+
+    void RefreshChoiceTitles()
+    {
+        choiceTitles.RemoveAll(x => !Items.Children.Contains(x.Box) && !PrimaryRunes.Children.Contains(x.Box) && !SecondaryRunes.Children.Contains(x.Box));
+        foreach (var (box, title) in choiceTitles)
+        {
+            var text = title();
+            box.ToolTip = text;
+            AutomationProperties.SetName(box, text);
+        }
     }
 
     void TreeChanged(object sender, SelectionChangedEventArgs e)
@@ -115,8 +148,9 @@ public partial class GuidePane : UserControl
         for (int row = main ? 0 : 1; row <= 3; row++)
         {
             var options = Catalog.Where(r => r.Tree == path && r.Row == row);
+            int slot = row;
             AddChoice(panel, (main ? options : options.Prepend(Empty)).ToArray(),
-                path + (row == 0 ? " keystone" : $" slot {row}"));
+                () => slot == 0 ? Lang.T("Guide.Keystone", path) : Lang.T("Guide.Slot", path, slot));
         }
     }
 
@@ -125,7 +159,7 @@ public partial class GuidePane : UserControl
 
     void LoadBuild(object sender, RoutedEventArgs e)
     {
-        if (Saved.SelectedItem is not PlayerBuild build) { Notice.Text = "Select a saved build first."; return; }
+        if (Saved.SelectedItem is not PlayerBuild build) { Notice.Text = Lang.T("Guide.SelectSaved"); return; }
         BuildName.Text = build.Name;
         Champion.SelectedValue = build.Champion;
         Primary.SelectedItem = build.Primary;
@@ -133,7 +167,7 @@ public partial class GuidePane : UserControl
         var boxes = Items.Children.Cast<ComboBox>().Concat(RuneBoxes).ToArray();
         foreach (var (box, value) in boxes.Zip(build.Items.Concat(build.Runes))) box.SelectedValue = value;
         Notice.Text = boxes.Any(b => b.SelectedIndex < 0) || Champion.SelectedIndex < 0
-            ? "Some choices are unavailable on this patch. Review before saving." : "Build loaded. Change its name to save a copy.";
+            ? Lang.T("Guide.PatchWarning") : Lang.T("Guide.BuildLoaded");
     }
 
     void Save(object sender, RoutedEventArgs e)
@@ -142,24 +176,24 @@ public partial class GuidePane : UserControl
         var items = Values(Items.Children.Cast<ComboBox>());
         var runes = Values(RuneBoxes);
         if (name.Length == 0 || Champion.SelectedValue is not string champion || items.All(i => i == ""))
-        { Notice.Text = "Enter a name, choose a champion and add at least one item."; return; }
+        { Notice.Text = Lang.T("Guide.EnterName"); return; }
         if (runes.Length != 7 || runes.Take(4).Contains("") || runes.Skip(4).Count(r => r != "") != 2
             || Primary.SelectedItem is not string primary || Secondary.SelectedItem is not string secondary || primary == secondary)
-        { Notice.Text = "Select a primary path and exactly two runes from different secondary rows."; return; }
+        { Notice.Text = Lang.T("Guide.RuneRule"); return; }
 
         try
         {
             var builds = PlayerBuild.Read(BuildFile);
             if (builds.Any(b => name.Equals(b.Name, StringComparison.OrdinalIgnoreCase)) &&
-                MessageBox.Show($"Replace the saved build “{name}”?", "Rift Live", MessageBoxButton.YesNo,
+                MessageBox.Show(Lang.T("Guide.ReplaceBuild", name), "Rift Live", MessageBoxButton.YesNo,
                     MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
             var build = new PlayerBuild(name, champion, items, primary, secondary, runes);
             build.Save(BuildFile, builds);
             Saved.ItemsSource = PlayerBuild.Read(BuildFile);
             Saved.SelectedIndex = Saved.Items.Count - 1;
-            Notice.Text = "Build saved on this PC. League client files were not changed.";
+            Notice.Text = Lang.T("Guide.Saved");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
-        { Notice.Text = "Cannot save builds.json. Check the file and folder permissions."; }
+        { Notice.Text = Lang.T("Guide.SaveFailed"); }
     }
 }

@@ -9,4 +9,7 @@
   <ItemGroup>
     <ProjectReference Include="../RiftLive.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Content Include="Fixtures/**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

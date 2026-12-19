@@ -26,35 +26,48 @@ public record Totals(bool? Win, int Kills, int Deaths, int Assists, int GoldEarn
     public static GuideEntry[] Inventory(IEnumerable<int> ids) => ids
         .Select(i => i == 220013 ? new GuideEntry("220013", "Items", "Poro-Snax", "Mayhem", [], [1, 144, 144]) :
             GuidePane.Catalog.FirstOrDefault(x => x.Kind == "Items" && x.Id == i.ToString())).OfType<GuideEntry>().ToArray();
-    public string Damage => $"Physical {PhysicalDamageDealtToChampions:N0}   ·   Magic {MagicDamageDealtToChampions:N0}   ·   True {TrueDamageDealtToChampions:N0}";
-    public string Misc => $"Crit max {LargestCriticalStrike:N0}   ·   Healing {TotalHeal:N0}   ·   Damage taken {TotalDamageTaken:N0}   ·   Per death {(Deaths == 0 ? "—" : (TotalDamageTaken / Deaths).ToString("N0"))}   ·   Vision {VisionScore}";
+    public string Damage => Lang.T("Post.DamageLine", PhysicalDamageDealtToChampions.ToString("N0"), MagicDamageDealtToChampions.ToString("N0"), TrueDamageDealtToChampions.ToString("N0"));
+    public string Misc => Lang.T("Post.MiscLine", LargestCriticalStrike.ToString("N0"), TotalHeal.ToString("N0"), TotalDamageTaken.ToString("N0"), Deaths == 0 ? "—" : (TotalDamageTaken / Deaths).ToString("N0"), VisionScore);
 }
 public record PlayerTimeline(string? Lane, string? Role);
 public record FinishedPlayer(int ParticipantId, int ChampionId, int TeamId, Totals Stats)
 {
     public PlayerTimeline? Timeline { get; init; }
     public string? HighestAchievedSeasonTier { get; init; }
-    public string Badge { get; init; } = "";
+    public int Place { get; init; }
+    public double Rating { get; init; }
+    public bool Mvp { get; init; }
+    public bool Svp { get; init; }
+    // Computed, so the label follows the language setting after a switch.
+    public string Badge => Place == 0 ? "" :
+        (Mvp ? "MVP" : Svp ? "SVP" : "#" + Place) + " · " + Lang.T("Post.Points", Rating.ToString("0.#")) + " · " + Stats.Score.Ratio;
     public string Augments { get; init; } = "";
     public string BadgeKind => Badge.StartsWith("MVP", StringComparison.Ordinal) ? "MVP" :
         Badge.StartsWith("SVP", StringComparison.Ordinal) ? "SVP" : Badge == "" ? "" : "Rank";
-    public string BadgeColor => BadgeKind switch { "MVP" => "#F8CF7D", "SVP" => "#C0C8D4", _ => "#ABBBCE" };
-    public string BadgeBackground => BadgeKind switch { "MVP" => "#33F8CF7D", "SVP" => "#33C0C8D4", _ => "#1C2838" };
+    public string BadgeColor => Palette.Hex(BadgeKind switch { "MVP" => "Accent.Gold", "SVP" => "Accent.Silver", _ => "Accent.Neutral" });
+    public string BadgeBackground => BadgeKind switch
+    {
+        "MVP" => Palette.Argb("Accent.Gold", 0x33), "SVP" => Palette.Argb("Accent.Silver", 0x33), _ => Palette.Hex("Surface.Badge")
+    };
     public GuideEntry? Champion => Loadout.Champions.GetValueOrDefault(ChampionId);
-    public string Summary => $"{Stats.Score.Line}   ·   {Stats.TotalDamageDealtToChampions:N0} damage   ·   {Stats.GoldEarned:N0} gold   ·   {Stats.Score.CreepScore} CS";
+    public string Name { get; init; } = "";
+    public string CopyName => Name == "" ? Champion?.Name ?? "" : Name;
+    public string CopyHint => Lang.T("Common.ClickToCopy", CopyName);
+    public string Label => Name == "" ? Champion?.Name ?? "" : Name + "  ·  " + (Champion?.Name ?? "");
+    public string Summary => Lang.T("Post.Summary", Stats.Score.Line, Stats.TotalDamageDealtToChampions.ToString("N0"), Stats.GoldEarned.ToString("N0"), Stats.Score.CreepScore);
 }
 public record FinishedGame(long GameId, int QueueId, string GameMode, long GameDuration, FinishedPlayer[] Participants)
 {
     public long GameCreation { get; init; }
     public bool Valid => GameId > 0 && Participants is { Length: > 0 } && Participants.All(p => p?.Stats != null);
-    public string Mode => Meta.BotLabel(QueueId) ?? QueueId switch { 2400 => "ARAM Mayhem", 450 => "ARAM", 420 => "Solo / Duo", 440 => "Flex", 480 => "Swiftplay", 710 => "Ranked 5v5", 1750 => "Arena 3×6", 1700 or 1710 or 1740 => "Arena", 4310 => "League Classic", _ => GameMode };
+    public string Mode => Meta.QueueLabel(QueueId, GameMode);
     public bool Arena => GameMode == "CHERRY" || Meta.ModeFor(QueueId) == "arena";
     public int Squad(FinishedPlayer p) => Arena ? Math.Max(0, p.Stats.PlayerSubteamId) : p.TeamId;
     public string Clock => $"{GameDuration / 60}:{GameDuration % 60:00}";
 }
 public partial record Result(FinishedGame Game, FinishedPlayer Me)
 {
-    public string Title => $"{(Me.Stats.Win switch { true => "Victory", false => "Defeat", _ => "Result unavailable" })}   ·   {Game.Mode}   ·   {Game.Clock}   ·   {Me.Champion?.Name}";
+    public string Title => Lang.T("Post.Title", Me.Stats.Win switch { true => Lang.T("Post.Victory"), false => Lang.T("Post.Defeat"), _ => Lang.T("Post.Unavailable") }, Game.Mode, Game.Clock, Me.Champion?.Name);
     public string Performance
     {
         get
@@ -63,12 +76,14 @@ public partial record Result(FinishedGame Game, FinishedPlayer Me)
             int kills = Team.Sum(p => p.Stats.Kills);
             int damage = Team.Sum(p => p.Stats.TotalDamageDealtToChampions);
             static string Percent(int part, int all) => all > 0 ? $"{100.0 * part / all:0.0}%" : "—";
-            return $"Team damage {Percent(Me.Stats.TotalDamageDealtToChampions, damage)}   ·   Kill participation {Percent(Me.Stats.Kills + Me.Stats.Assists, kills)}   ·   {Me.Stats.Score.Ratio}";
+            return Lang.T("Post.TeamDamage", Percent(Me.Stats.TotalDamageDealtToChampions, damage), Percent(Me.Stats.Kills + Me.Stats.Assists, kills), Me.Stats.Score.Ratio);
         }
     }
     public string Share => $"{Title}\n{Me.Summary}\n{Me.Stats.Damage}";
     public IEnumerable<FinishedPlayer> Team => Game.Participants.Where(p => Game.Squad(Me) > 0 && Game.Squad(p) == Game.Squad(Me));
     public string? LiveStats { get; init; }
+    // The stored snapshot is raw; the label is added when shown so it follows the language.
+    public string LiveDisplay => LiveStats == null ? "" : Lang.T("Shell.LastLiveSample", LiveStats);
     public string Benchmark { get; init; } = "";
 }
 
@@ -90,10 +105,25 @@ public class History(LeagueClient api)
         return page.Games?.Games?.Where(g => g?.Valid == true && g.Participants.Length == 1 && g.GameMode != "TFT").DistinctBy(g => g.GameId).Take(12).ToArray() ?? [];
     }
 
-    record Local(string? Puuid);
+    record Local(string? Puuid, string? SummonerName = null, string? GameName = null, string? TagLine = null)
+    {
+        public string? Name => !string.IsNullOrWhiteSpace(GameName)
+            ? (string.IsNullOrWhiteSpace(TagLine) ? GameName : $"{GameName}#{TagLine}") : SummonerName;
+    }
     record Identity(int ParticipantId, Local? Player);
     record Participants(Identity[]? ParticipantIdentities);
     static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
+
+    // Names live in participantIdentities, next to the participants of the same document.
+    static FinishedGame Named(FinishedGame game, Identity[]? identities)
+    {
+        var names = (identities ?? []).Where(i => i is { ParticipantId: > 0 } && !string.IsNullOrWhiteSpace(i.Player?.Name))
+            .ToDictionary(i => i.ParticipantId, i => i.Player!.Name!);
+        return names.Count == 0 ? game : game with
+        {
+            Participants = game.Participants.Select(p => p with { Name = names.GetValueOrDefault(p.ParticipantId, "") }).ToArray()
+        };
+    }
 
     // League can publish the game detail before it appears on the current summoner's list.
     internal static async Task<Result?> Direct(LeagueClient api, long id, CancellationToken token)
@@ -110,8 +140,9 @@ public class History(LeagueClient api)
             var matches = identities.Where(i => i?.Player?.Puuid == local.Puuid).ToArray();
             if (matches.Length != 1 || matches[0].ParticipantId <= 0 ||
                 game.Participants.DistinctBy(p => p.ParticipantId).Count() != game.Participants.Length) return null;
-            var me = game.Participants.FirstOrDefault(p => p.ParticipantId == matches[0].ParticipantId);
-            return me?.Stats.Win == null || me.ChampionId <= 0 ? null : new(game, me);
+            var named = Named(game, identities);
+            var me = named.Participants.FirstOrDefault(p => p.ParticipantId == matches[0].ParticipantId);
+            return me?.Stats.Win == null || me.ChampionId <= 0 ? null : new(named, me);
         }
         catch (Exception ex) when (Missing(ex) && !token.IsCancellationRequested) { return null; }
     }
@@ -145,12 +176,13 @@ public class History(LeagueClient api)
             {
                 try
                 {
-                    var full = await api.Read<FinishedGame>(Path + "games/" + game.GameId, token);
+                    using var doc = await api.Read<JsonDocument>(Path + "games/" + game.GameId, token);
+                    var full = doc.Deserialize<FinishedGame>(Web);
                     var me = game.Participants[0];
-                    if (full.Valid && full.GameId == game.GameId && full.QueueId == game.QueueId &&
+                    if (full is { Valid: true } && full.GameId == game.GameId && full.QueueId == game.QueueId &&
                         full.Participants.DistinctBy(p => p.ParticipantId).Count() == full.Participants.Length &&
                         full.Participants.Any(p => p.ParticipantId == me.ParticipantId && p.ChampionId == me.ChampionId))
-                        loaded[game.GameId] = full;
+                        loaded[game.GameId] = Named(full, doc.Deserialize<Participants>(Web)?.ParticipantIdentities);
                 }
                 catch (Exception ex) when (Missing(ex) && !token.IsCancellationRequested) { }
             }
@@ -174,7 +206,7 @@ public class History(LeagueClient api)
         var games = Samples(id, queue).ToArray();
         if (games.Length == 0) return "";
         var split = DamageSplit(games.Select(g => g.Stats));
-        var pace = $"Local n={games.Length} · {games.Average(p => p.Stats.Score.CreepScore / p.Minutes):0.0} CS/min · {games.Average(p => p.Stats.TotalDamageDealtToChampions / p.Minutes):0} dmg/min";
+        var pace = Lang.T("Post.LocalPace", games.Length, games.Average(p => p.Stats.Score.CreepScore / p.Minutes).ToString("0.0"), games.Average(p => p.Stats.TotalDamageDealtToChampions / p.Minutes).ToString("0"));
         return split == "" ? pace : split + " · " + pace;
     }
 
@@ -185,7 +217,7 @@ public class History(LeagueClient api)
         var damage = stats.Where(ValidDamage).ToArray();
         double total = damage.Sum(g => (double)g.TotalDamageDealtToChampions);
         double Percent(Func<Totals, int> pick) => 100 * damage.Sum(g => (double)pick(g)) / total;
-        return total == 0 ? "" : $"Local damage n={damage.Length}: {Percent(s => s.PhysicalDamageDealtToChampions):0}% physical / {Percent(s => s.MagicDamageDealtToChampions):0}% magic / {Percent(s => s.TrueDamageDealtToChampions):0}% true";
+        return total == 0 ? "" : Lang.T("Post.LocalDamage", damage.Length, Percent(s => s.PhysicalDamageDealtToChampions).ToString("0"), Percent(s => s.MagicDamageDealtToChampions).ToString("0"), Percent(s => s.TrueDamageDealtToChampions).ToString("0"));
     }
 
     static bool ValidDamage(Totals s) => s.TotalDamageDealtToChampions > 0 && s.PhysicalDamageDealtToChampions >= 0 &&
@@ -201,10 +233,10 @@ public class History(LeagueClient api)
             .Where(p => p.ChampionId > 0 && ValidDamage(p.Stats)).ToLookup(p => p.ChampionId, p => p.Stats);
         var known = champions.Where(id => samples.Contains(id)).ToArray();
         if (known.Length != champions.Length)
-            return $"Team damage unavailable · Local samples for {known.Length}/{champions.Length} picks";
+            return Lang.T("Post.TeamDamageUnavailable", known.Length, champions.Length);
         double Mean(Func<Totals, int> part) => 100 * known.Sum(id => samples[id].Average(part)) /
             known.Sum(id => samples[id].Average(s => s.TotalDamageDealtToChampions));
-        return $"Recent estimate ({known.Length}/{champions.Length} picks · {known.Distinct().Sum(id => samples[id].Count())} samples) · Physical {Mean(s => s.PhysicalDamageDealtToChampions):0}%  Magic {Mean(s => s.MagicDamageDealtToChampions):0}%  True {Mean(s => s.TrueDamageDealtToChampions):0}%";
+        return Lang.T("Post.Estimate", known.Length, champions.Length, known.Distinct().Sum(id => samples[id].Count()), Mean(s => s.PhysicalDamageDealtToChampions).ToString("0"), Mean(s => s.MagicDamageDealtToChampions).ToString("0"), Mean(s => s.TrueDamageDealtToChampions).ToString("0"));
     }
 }
 
@@ -234,7 +266,7 @@ public class Roster
     public Dictionary<int, string> Ranks { get; } = [];
     public int Mine { get; private set; }
     public Dictionary<int, string> Details { get; } = [];
-    public string? PlayerDetail(Player player) => player.IsBot ? "Bot" : Details.GetValueOrDefault(player.ChampionId);
+    public string? PlayerDetail(Player player) => player.IsBot ? Lang.T("Live.Bot") : Details.GetValueOrDefault(player.ChampionId);
     public async Task Load(LeagueClient api, string[] party, CancellationToken token)
     {
         if (await api.Phase(token) != "InProgress") return;
@@ -252,7 +284,7 @@ public class Roster
         if (QueueId == 3140)
         {
             // Practice gameflow can list unrelated opponents. Only Live Client knows the bots.
-            Teams = [("Practice Tool", Mine > 0 ? [Mine] : [])];
+            Teams = [(Lang.T("Post.PracticeTool"), Mine > 0 ? [Mine] : [])];
             return;
         }
         int Champion(Member p) => (!string.IsNullOrEmpty(p.Puuid) ?
@@ -264,11 +296,11 @@ public class Roster
         bool arena = Meta.ModeFor(QueueId) == "arena";
         Teams = arena
             ? allPlayers.GroupBy(Squad)
-                .Select(g => (g.Key > 0 ? $"Team {g.Key}" : "Arena · waiting for teams", g.Select(Champion).ToArray())).ToArray()
-            : [("Blue team", blue.Select(Champion).ToArray()), ("Red team", red.Select(Champion).ToArray())];
+                .Select(g => (g.Key > 0 ? Lang.T("Post.TeamLabel", g.Key) : Lang.T("Post.ArenaWaiting"), g.Select(Champion).ToArray())).ToArray()
+            : [(Lang.T("Post.BlueTeam"), blue.Select(Champion).ToArray()), (Lang.T("Post.RedTeam"), red.Select(Champion).ToArray())];
         if (Meta.BotRift(QueueId))
             for (int i = 0; i < Teams.Length; i++)
-                if (Teams[i].Ids.Length == 0) Teams[i].Label += " · Waiting for bot lineup";
+                if (Teams[i].Ids.Length == 0) Teams[i].Label += Lang.T("History.WaitingBots");
         var unique = allPlayers.GroupBy(Champion).Where(g => g.Key > 0 && g.Count() == 1)
             .Select(g => g.First() with { ChampionId = g.Key }).ToArray();
         if (arena)
@@ -284,12 +316,12 @@ public class Roster
         {
             token.ThrowIfCancellationRequested();
             var info = new List<string>();
-            if (together && party.Contains(pick.Puuid)) info.Add(party.Length == 2 ? "DUO" : $"PREMADE {party.Length}");
+            if (together && party.Contains(pick.Puuid)) info.Add(Lang.T(party.Length == 2 ? "Post.Duo" : "Post.Premade", party.Length));
             try
             {
                 var all = await api.Read<Mastery[]>($"lol-champion-mastery/v1/{pick.Puuid}/champion-mastery", token);
                 var level = all.FirstOrDefault(x => x?.ChampionId == pick.ChampionId);
-                if (level != null) info.Add($"Mastery {level.ChampionLevel}");
+                if (level != null) info.Add(Lang.T("Post.Mastery", level.ChampionLevel));
             }
             catch (Exception ex) when (History.Missing(ex)) { }
             try
@@ -299,8 +331,8 @@ public class Roster
                 if (!string.IsNullOrEmpty(solo?.Tier) && solo.Tier is not ("NONE" or "UNRANKED"))
                 {
                     Ranks[pick.ChampionId] = solo.Tier;
-                    info.Add($"League Solo · {solo.Tier} {solo.Division}  {solo.Wins}W {solo.Losses}L" +
-                        (solo.Wins + solo.Losses > 0 ? $" · {100.0 * solo.Wins / (solo.Wins + solo.Losses):0}% WR" : ""));
+                    info.Add(Lang.T("Post.LeagueSolo", solo.Tier, solo.Division, solo.Wins, solo.Losses) +
+                        (solo.Wins + solo.Losses > 0 ? Lang.T("Post.WinRateSuffix", (100.0 * solo.Wins / (solo.Wins + solo.Losses)).ToString("0")) : ""));
                 }
             }
             catch (Exception ex) when (History.Missing(ex)) { }

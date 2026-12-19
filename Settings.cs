@@ -13,9 +13,11 @@ public partial class MainWindow
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
             config = new();
-            SaveHint.Text = "Settings unavailable. Imports are off. Changing a setting will try to save again.";
+            SaveHint.Text = Lang.T("Settings.Unavailable");
         }
         PopupSetting.IsChecked = config.Popup;
+        Lang.Apply(config.Language);
+        LanguageSelect.SelectedIndex = Lang.Vietnamese ? 1 : 0;
         Draft.FocusDraft.IsChecked = config.Focus;
         FocusOnLock.IsChecked = config.FocusOnLock;
         Draft.AutoItems.IsChecked = config.Items;
@@ -34,13 +36,14 @@ public partial class MainWindow
             {
                 new Preferences(PopupSetting.IsChecked == true, Draft.FocusEnabled, Draft.AutoItems.IsChecked == true,
                     Draft.AutoRunes.IsChecked == true, Draft.AutoSpells.IsChecked == true, Draft.Flash, Draft.Strategy,
-                    CardStats.IsChecked == true, CardItems.IsChecked == true, CardAugments.IsChecked == true, FocusOnLock.IsChecked == true).Save(path);
-                SaveHint.Text = "Saved for all accounts on this PC. Pro items fall back to recommended if unavailable.";
+                    CardStats.IsChecked == true, CardItems.IsChecked == true, CardAugments.IsChecked == true, FocusOnLock.IsChecked == true,
+                    LanguageSelect.SelectedIndex == 1 ? "vi" : "en").Save(path);
+                SaveHint.Text = Lang.T("Settings.SavedNow");
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                SaveHint.Text = "Not saved. Changes apply only this session. Check folder permissions before restarting.";
-                System.Windows.MessageBox.Show("Preferences were not saved. Restarting may restore old import settings.", "Rift Live");
+                SaveHint.Text = Lang.T("Settings.NotSaved");
+                System.Windows.MessageBox.Show(Lang.T("Settings.PreferencesLost"), "Rift Live");
             }
         }
         foreach (var box in new[] { PopupSetting, FocusOnLock, Draft.FocusDraft, Draft.AutoItems, Draft.AutoRunes, Draft.AutoSpells,
@@ -51,11 +54,17 @@ public partial class MainWindow
         }
         FlashSlot.SelectionChanged += Save;
         BuildStrategy.SelectionChanged += Save;
+        LanguageSelect.SelectionChanged += (_, _) =>
+        {
+            Lang.Apply(LanguageSelect.SelectedIndex == 1 ? "vi" : "en");
+            Save(null!, null!);
+        };
     }
 }
 
 public record Preferences(bool Popup = true, bool Focus = true, bool Items = false, bool Runes = false,
-    bool Spells = false, int Flash = 0, int Build = 0, bool CardStats = true, bool CardItems = true, bool CardAugments = true, bool FocusOnLock = false)
+    bool Spells = false, int Flash = 0, int Build = 0, bool CardStats = true, bool CardItems = true, bool CardAugments = true, bool FocusOnLock = false,
+    string Language = "en")
 {
     public static string FilePath => Path.Combine(Path.GetDirectoryName(RiotSettings.KeyFile)!, "preferences.json");
 

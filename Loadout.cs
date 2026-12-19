@@ -20,21 +20,22 @@ public static class Loadout
         [4] = "Flash", [14] = "Ignite", [11] = "Smite", [12] = "Teleport", [7] = "Heal", [21] = "Barrier",
         [1] = "Cleanse", [3] = "Exhaust", [6] = "Ghost", [13] = "Clarity", [32] = "Mark"
     };
-    public static readonly Dictionary<int, string>[] Shards =
+    // Built on each read so the names follow the language setting.
+    public static Dictionary<int, string>[] Shards =>
     [
-        new() { [5008] = "Adaptive Force", [5005] = "Attack Speed", [5007] = "Ability Haste" },
-        new() { [5008] = "Adaptive Force", [5010] = "Move Speed", [5001] = "Health Scaling" },
-        new() { [5011] = "Health", [5013] = "Tenacity", [5001] = "Health Scaling" }
+        new() { [5008] = Lang.T("Rune.AdaptiveForce"), [5005] = Lang.T("Rune.AttackSpeed"), [5007] = Lang.T("Rune.AbilityHaste") },
+        new() { [5008] = Lang.T("Rune.AdaptiveForce"), [5010] = Lang.T("Rune.MoveSpeed"), [5001] = Lang.T("Rune.HealthScaling") },
+        new() { [5011] = Lang.T("Rune.Health"), [5013] = Lang.T("Rune.Tenacity"), [5001] = Lang.T("Rune.HealthScaling") }
     ];
 
     public static GuideEntry Spell(int id) => new($"s{id}", "Spells", Spells[id], "", []);
 
     public static IEnumerable<GuideEntry> Icons(IEnumerable<string> ids) =>
         ids.Where(id => !string.IsNullOrWhiteSpace(id)).Select(id =>
-            Guide.GetValueOrDefault(id) ?? new GuideEntry("", "", $"Unavailable ({id})", "", []));
+            Guide.GetValueOrDefault(id) ?? new GuideEntry("", "", Lang.T("Loadout.UnavailableId", id), "", []));
 
     public static string Describe(IEnumerable<string> values) =>
-        string.Join("  ·  ", values.Where(v => !string.IsNullOrWhiteSpace(v)).Select(v => Guide.GetValueOrDefault(v)?.Name ?? "Unavailable"));
+        string.Join("  ·  ", values.Where(v => !string.IsNullOrWhiteSpace(v)).Select(v => Guide.GetValueOrDefault(v)?.Name ?? Lang.T("Loadout.Unavailable")));
 
     public static PlayerBuild Suggested(int champion, string[] items, int[] perks)
     {
@@ -54,11 +55,15 @@ public static class Loadout
             items.Where(id => Guide.GetValueOrDefault(id)?.Buy == true).Distinct().ToArray(), primary, secondary, slots);
     }
 
+    // The player's own saved builds come first; the suggested build is only an extra option after them.
+    public static PlayerBuild[] PreferSaved(PlayerBuild[] saved, PlayerBuild? suggestion) =>
+        suggestion == null || saved.Any(build => build.Name == suggestion.Name) ? saved : [.. saved, suggestion];
+
     static int CheckChampion(DraftSession draft, PlayerBuild build)
     {
         var id = draft.Me?.ChampionId ?? 0;
         if (!draft.Active || id <= 0 || Champions.GetValueOrDefault(id)?.Id != build.Champion)
-            throw new InvalidOperationException("The build must match your current champion.");
+            throw new InvalidOperationException(Lang.T("Loadout.BuildMismatch"));
         return id;
     }
 
@@ -69,17 +74,17 @@ public static class Loadout
         if (build.Primary == null || build.Secondary == null || build.Primary == build.Secondary ||
             !Trees.TryGetValue(build.Primary, out var primary) || !Trees.TryGetValue(build.Secondary, out var secondary) ||
             shards.Length != 3 || !shards.Select((id, i) => Shards[i].ContainsKey(id)).All(valid => valid) || build.Runes.Length != 7)
-            throw new InvalidOperationException("Choose valid rune paths and shards.");
+            throw new InvalidOperationException(Lang.T("Loadout.InvalidRunes"));
         for (int i = 0; i < build.Runes.Length; i++)
         {
             var key = build.Runes[i];
             if (i >= 4 && key == "") continue;
             if (key == null || !Guide.TryGetValue(key, out var rune) || rune.Tree != (i < 4 ? build.Primary : build.Secondary)
                 || rune.Row != (i < 4 ? i : i - 3) || !int.TryParse(key.AsSpan(1), out var id))
-                throw new InvalidOperationException("This rune setup is no longer available. Update the saved build.");
+                throw new InvalidOperationException(Lang.T("Loadout.StaleRunes"));
             ids.Add(id);
         }
-        if (ids.Count != 6) throw new InvalidOperationException("Select exactly two secondary runes.");
+        if (ids.Count != 6) throw new InvalidOperationException(Lang.T("Loadout.TwoSecondary"));
         return new { name = "Rift Live · " + build.Name[..Math.Min(16, build.Name.Length)], primaryStyleId = primary,
             subStyleId = secondary, selectedPerkIds = ids.Concat(shards).ToArray(), current = true };
     }
@@ -89,7 +94,7 @@ public static class Loadout
 
     public static void Install(string leagueFolder, DraftSession draft, PlayerBuild[] sets)
     {
-        if (sets.Length == 0) throw new InvalidOperationException("No available builds.");
+        if (sets.Length == 0) throw new InvalidOperationException(Lang.T("Loadout.NoBuilds"));
         var paths = sets.Take(3).Select((build, i) => WriteItems(leagueFolder, draft, build, i)).ToArray();
         // A user-edited set no longer has our original digest. Never remove it or a manual export.
         foreach (var path in Directory.EnumerateFiles(Path.GetDirectoryName(paths[0])!, "RiftLive-auto-*.json"))
@@ -105,11 +110,11 @@ public static class Loadout
 
     static string WriteItems(string leagueFolder, DraftSession draft, PlayerBuild build, int? order)
     {
-        if (draft.Source == "classic") throw new InvalidOperationException("Use League Client for Classic items.");
+        if (draft.Source == "classic") throw new InvalidOperationException(Lang.T("Loadout.ClassicItems"));
         var champion = CheckChampion(draft, build);
         string[] items = build.Items.Where(x => !string.IsNullOrEmpty(x)).ToArray();
         if (items.Length == 0 || items.Any(id => Guide.GetValueOrDefault(id)?.Buy != true))
-            throw new InvalidOperationException("Update the items in this saved build.");
+            throw new InvalidOperationException(Lang.T("Loadout.UpdateItems"));
         var title = "Rift Live · " + build.Name;
         var body = JsonSerializer.Serialize(new { title, type = "custom", map = "any", mode = "any",
             associatedChampions = new[] { champion }, associatedMaps = Array.Empty<int>(), priority = order == 0, sortrank = 100 - (order ?? 100),
@@ -121,7 +126,7 @@ public static class Loadout
         if (File.Exists(path))
         {
             if (order != null && File.ReadAllText(path) == body) return path;
-            throw new InvalidOperationException("This item set already exists.");
+            throw new InvalidOperationException(Lang.T("Loadout.ItemSetExists"));
         }
         var temp = Path.Combine(folder, Path.GetRandomFileName());
         try

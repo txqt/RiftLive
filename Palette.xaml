@@ -1,0 +1,62 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Every UI colour lives here. Code reads it through Palette, XAML through StaticResource. -->
+    <SolidColorBrush x:Key="Accent.Blue" Color="#75B6FF" />
+    <SolidColorBrush x:Key="Accent.Gold" Color="#F8CF7D" />
+    <SolidColorBrush x:Key="Accent.GoldRarity" Color="#E8B84B" />
+    <SolidColorBrush x:Key="Accent.Muted" Color="#6E7F94" />
+    <SolidColorBrush x:Key="Accent.Neutral" Color="#ABBBCE" />
+    <SolidColorBrush x:Key="Accent.Purple" Color="#B07CFF" />
+    <SolidColorBrush x:Key="Accent.Red" Color="#FF8291" />
+    <SolidColorBrush x:Key="Accent.Silver" Color="#C0C8D4" />
+    <SolidColorBrush x:Key="Accent.Teal" Color="#56E2C6" />
+    <SolidColorBrush x:Key="Surface.Badge" Color="#1C2838" />
+    <SolidColorBrush x:Key="Surface.BadgeBackdrop" Color="#E60B1019" />
+    <SolidColorBrush x:Key="Tone.09231F" Color="#09231F" />
+    <SolidColorBrush x:Key="Tone.0B1019" Color="#0B1019" />
+    <SolidColorBrush x:Key="Tone.0D141E" Color="#0D141E" />
+    <SolidColorBrush x:Key="Tone.101721" Color="#101721" />
+    <SolidColorBrush x:Key="Tone.101824" Color="#101824" />
+    <SolidColorBrush x:Key="Tone.111A26" Color="#111A26" />
+    <SolidColorBrush x:Key="Tone.11252E" Color="#11252E" />
+    <SolidColorBrush x:Key="Tone.131C29" Color="#131C29" />
+    <SolidColorBrush x:Key="Tone.14272E" Color="#14272E" />
+    <SolidColorBrush x:Key="Tone.14FFFFFF" Color="#14FFFFFF" />
+    <SolidColorBrush x:Key="Tone.152D31" Color="#152D31" />
+    <SolidColorBrush x:Key="Tone.172C30" Color="#172C30" />
+    <SolidColorBrush x:Key="Tone.173033" Color="#173033" />
+    <SolidColorBrush x:Key="Tone.182331" Color="#182331" />
+    <SolidColorBrush x:Key="Tone.192331" Color="#192331" />
+    <SolidColorBrush x:Key="Tone.193838" Color="#193838" />
+    <SolidColorBrush x:Key="Tone.202B38" Color="#202B38" />
+    <SolidColorBrush x:Key="Tone.202B3A" Color="#202B3A" />
+    <SolidColorBrush x:Key="Tone.223246" Color="#223246" />
+    <SolidColorBrush x:Key="Tone.24FFFFFF" Color="#24FFFFFF" />
+    <SolidColorBrush x:Key="Tone.253143" Color="#253143" />
+    <SolidColorBrush x:Key="Tone.253448" Color="#253448" />
+    <SolidColorBrush x:Key="Tone.25424D" Color="#25424D" />
+    <SolidColorBrush x:Key="Tone.293645" Color="#293645" />
+    <SolidColorBrush x:Key="Tone.2A3B52" Color="#2A3B52" />
+    <SolidColorBrush x:Key="Tone.2B3B4E" Color="#2B3B4E" />
+    <SolidColorBrush x:Key="Tone.334456" Color="#334456" />
+    <SolidColorBrush x:Key="Tone.355461" Color="#355461" />
+    <SolidColorBrush x:Key="Tone.445168" Color="#445168" />
+    <SolidColorBrush x:Key="Tone.46566A" Color="#46566A" />
+    <SolidColorBrush x:Key="Tone.508798" Color="#508798" />
+    <SolidColorBrush x:Key="Tone.53667C" Color="#53667C" />
+    <SolidColorBrush x:Key="Tone.8294A9" Color="#8294A9" />
+    <SolidColorBrush x:Key="Tone.82F0D9" Color="#82F0D9" />
+    <SolidColorBrush x:Key="Tone.99070B10" Color="#99070B10" />
+    <SolidColorBrush x:Key="Tone.99FFFFFF" Color="#99FFFFFF" />
+    <SolidColorBrush x:Key="Tone.9BAEC4" Color="#9BAEC4" />
+    <SolidColorBrush x:Key="Tone.B7C5D7" Color="#B7C5D7" />
+    <SolidColorBrush x:Key="Tone.BDD0E4" Color="#BDD0E4" />
+    <SolidColorBrush x:Key="Tone.CAD4E2" Color="#CAD4E2" />
+    <SolidColorBrush x:Key="Tone.CBD6E4" Color="#CBD6E4" />
+    <SolidColorBrush x:Key="Tone.D5E9F7" Color="#D5E9F7" />
+    <SolidColorBrush x:Key="Tone.D90B1019" Color="#D90B1019" />
+    <SolidColorBrush x:Key="Tone.E61C2838" Color="#E61C2838" />
+    <SolidColorBrush x:Key="Tone.F20B1019" Color="#F20B1019" />
+    <SolidColorBrush x:Key="Tone.F2F6FD" Color="#F2F6FD" />
+    <Color x:Key="Tone.38000000.Color">#38000000</Color>
+</ResourceDictionary>

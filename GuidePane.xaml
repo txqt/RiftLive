@@ -1,5 +1,5 @@
 <UserControl x:Class="RiftLive.GuidePane" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             Foreground="#F2F6FD">
+             Foreground="{StaticResource Tone.F2F6FD}">
     <UserControl.Resources>
         <Style x:Key="Section" TargetType="TextBlock">
             <Setter Property="FontWeight" Value="SemiBold"/>
@@ -11,10 +11,10 @@
         <Grid x:Name="Library">
             <Grid.ColumnDefinitions><ColumnDefinition Width="320"/><ColumnDefinition/></Grid.ColumnDefinitions>
             <DockPanel>
-                <ComboBox DockPanel.Dock="Top" x:Name="Kind" Margin="0" SelectionChanged="Filter" AutomationProperties.Name="Library category"/>
-                <TextBox DockPanel.Dock="Top" x:Name="Query" TextChanged="Filter" AutomationProperties.Name="Search library" Margin="0,8,0,0"/>
-                <TextBlock x:Name="Count" DockPanel.Dock="Top" Foreground="#BDD0E4" Margin="0,8"/>
-                <ListBox x:Name="Results" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" AutomationProperties.Name="Library results">
+                <ComboBox DockPanel.Dock="Top" x:Name="Kind" Margin="0" SelectionChanged="Filter" AutomationProperties.Name="{DynamicResource A11y.library-category}"/>
+                <TextBox DockPanel.Dock="Top" x:Name="Query" TextChanged="Filter" AutomationProperties.Name="{DynamicResource A11y.search-library}" Margin="0,8,0,0"/>
+                <TextBlock x:Name="Count" DockPanel.Dock="Top" Foreground="{StaticResource Tone.BDD0E4}" Margin="0,8"/>
+                <ListBox x:Name="Results" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{DynamicResource A11y.library-results}">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
                             <DockPanel>
@@ -30,14 +30,14 @@
             </DockPanel>
             <Border Grid.Column="1" Style="{DynamicResource Card}" Padding="20,16" Margin="16,0,0,0">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Bottom" Text="Riot Data Dragon  ·  16.24.1  ·  English" Margin="0,12,0,0" Style="{DynamicResource Small}"/>
+                    <TextBlock DockPanel.Dock="Bottom" Text="{DynamicResource Guide.DataNote}" Margin="0,12,0,0" Style="{DynamicResource Small}"/>
                     <ScrollViewer VerticalScrollBarVisibility="Auto" x:Name="Info" DataContext="{Binding SelectedItem, ElementName=Results}">
                         <StackPanel>
                             <DockPanel Margin="0,0,0,12">
                                 <Image Source="{Binding Portrait}" MaxWidth="56" MaxHeight="56" Margin="0,0,12,0" RenderOptions.BitmapScalingMode="HighQuality"/>
                                 <StackPanel>
                                     <TextBlock Text="{Binding Name, FallbackValue=No results}" Style="{DynamicResource Value}" TextWrapping="Wrap"/>
-                                    <TextBlock Text="{Binding Summary}" Foreground="{DynamicResource Mint}" Margin="0,4,0,0"/>
+                                    <TextBlock Text="{Binding Summary}" Foreground="{DynamicResource Accent.Teal}" Margin="0,4,0,0"/>
                                 </StackPanel>
                             </DockPanel>
                             <ItemsControl ItemsSource="{Binding Details}">
@@ -45,7 +45,7 @@
                                     <DataTemplate>
                                         <StackPanel Margin="0,8,12,8">
                                             <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                                            <TextBlock Text="{Binding Body}" TextWrapping="Wrap" Foreground="#BDD0E4" LineHeight="20" Margin="0,4,0,0"/>
+                                            <TextBlock Text="{Binding Body}" TextWrapping="Wrap" Foreground="{StaticResource Tone.BDD0E4}" LineHeight="20" Margin="0,4,0,0"/>
                                         </StackPanel>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
@@ -58,40 +58,40 @@
         <ScrollViewer x:Name="BuildEditor" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
             <StackPanel Margin="0,0,8,0">
                 <DockPanel Margin="0,0,0,16">
-                    <Button DockPanel.Dock="Right" Content="Save build" Style="{DynamicResource PrimaryButton}" Click="Save" Height="36" Margin="12,0,0,0"/>
-                    <Button DockPanel.Dock="Right" Content="Load" Click="LoadBuild" Height="36"/>
-                    <ComboBox x:Name="Saved" Margin="0,0,12,0" DockPanel.Dock="Right" Width="240" DisplayMemberPath="Name" AutomationProperties.Name="Saved builds"/>
-                    <TextBlock Text="My builds" Style="{DynamicResource Value}" VerticalAlignment="Center"/>
+                    <Button DockPanel.Dock="Right" Content="{DynamicResource Guide.SaveBuild}" Style="{DynamicResource PrimaryButton}" Click="Save" Height="36" Margin="12,0,0,0"/>
+                    <Button DockPanel.Dock="Right" Content="{DynamicResource Guide.Load}" Click="LoadBuild" Height="36"/>
+                    <ComboBox x:Name="Saved" Margin="0,0,12,0" DockPanel.Dock="Right" Width="240" DisplayMemberPath="Name" AutomationProperties.Name="{DynamicResource A11y.saved-builds}"/>
+                    <TextBlock Text="{DynamicResource Guide.MyBuilds}" Style="{DynamicResource Value}" VerticalAlignment="Center"/>
                 </DockPanel>
                 <Border Style="{DynamicResource Card}" Padding="20,16,12,16">
                     <StackPanel>
                         <UniformGrid Columns="2">
                             <StackPanel>
-                                <TextBlock Text="Build name" Style="{DynamicResource Small}"/>
-                                <TextBox x:Name="BuildName" Height="36" Margin="0,4,8,4" MaxLength="60" AutomationProperties.Name="Build name"/>
+                                <TextBlock Text="{DynamicResource Guide.BuildName}" Style="{DynamicResource Small}"/>
+                                <TextBox x:Name="BuildName" Height="36" Margin="0,4,8,4" MaxLength="60" AutomationProperties.Name="{DynamicResource A11y.build-name}"/>
                             </StackPanel>
                             <StackPanel>
-                                <TextBlock Text="Champion" Style="{DynamicResource Small}"/>
-                                <ComboBox x:Name="Champion" ItemTemplate="{DynamicResource IconChoice}" TextSearch.TextPath="Name" SelectedValuePath="Id" AutomationProperties.Name="Champion"/>
+                                <TextBlock Text="{DynamicResource Guide.Champion}" Style="{DynamicResource Small}"/>
+                                <ComboBox x:Name="Champion" ItemTemplate="{DynamicResource IconChoice}" TextSearch.TextPath="Name" SelectedValuePath="Id" AutomationProperties.Name="{DynamicResource A11y.champion}"/>
                             </StackPanel>
                         </UniformGrid>
-                        <TextBlock Text="Items" Style="{StaticResource Section}"/>
+                        <TextBlock Text="{DynamicResource Guide.Items}" Style="{StaticResource Section}"/>
                         <UniformGrid x:Name="Items" Columns="3"/>
                         <UniformGrid Columns="2" Margin="0,8,0,0">
                             <StackPanel>
-                                <TextBlock Text="Primary runes" Style="{StaticResource Section}"/>
-                                <ComboBox x:Name="Primary" SelectionChanged="TreeChanged" AutomationProperties.Name="Primary path"/>
+                                <TextBlock Text="{DynamicResource Guide.PrimaryRunes}" Style="{StaticResource Section}"/>
+                                <ComboBox x:Name="Primary" SelectionChanged="TreeChanged" AutomationProperties.Name="{DynamicResource A11y.primary-path}"/>
                                 <StackPanel x:Name="PrimaryRunes"/>
                             </StackPanel>
                             <StackPanel>
-                                <TextBlock Text="Secondary · choose two rows" Style="{StaticResource Section}"/>
-                                <ComboBox x:Name="Secondary" SelectionChanged="TreeChanged" AutomationProperties.Name="Secondary path"/>
+                                <TextBlock Text="{DynamicResource Guide.Secondary}" Style="{StaticResource Section}"/>
+                                <ComboBox x:Name="Secondary" SelectionChanged="TreeChanged" AutomationProperties.Name="{DynamicResource A11y.secondary-path}"/>
                                 <StackPanel x:Name="SecondaryRunes"/>
                             </StackPanel>
                         </UniformGrid>
                     </StackPanel>
                 </Border>
-                <TextBlock x:Name="Notice" Text="Builds are saved on this PC. Select a build and choose Load to edit it." Margin="0,12,0,0" TextWrapping="Wrap" Foreground="#F8CF7D"/>
+                <TextBlock x:Name="Notice" Text="{DynamicResource Guide.SavedNote}" Margin="0,12,0,0" TextWrapping="Wrap" Foreground="{StaticResource Accent.Gold}"/>
             </StackPanel>
         </ScrollViewer>
     </Grid>

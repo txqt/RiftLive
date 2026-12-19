@@ -1,5 +1,6 @@
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Windows;
 using System.Windows.Media.Imaging;
 
 namespace RiftLive;
@@ -8,6 +9,31 @@ namespace RiftLive;
 // It only reads the screen (GDI capture of the offer band) and public augment data; it never touches the game process.
 public sealed class AugmentWatch(Func<(int Left, int Top, int Width, int Height, double Scale)?> region, CancellationToken stop)
 {
+    // How often to read: fast while cards are on screen, slower when OCR is slow, so an idle match costs little CPU.
+    public sealed class Pace(double min = 250, double max = 1200, double factor = 5)
+    {
+        int reads, full;
+        double total;
+
+        public double Interval(bool cards) => cards ? min : Math.Clamp(total / Math.Max(1, reads) * factor, min, max);
+
+        public void Record(double milliseconds, bool wholeBand)
+        {
+            reads++;
+            total += milliseconds;
+            if (wholeBand) full++;
+        }
+
+        public string Summary() => $"this match: {reads} reads, {total / Math.Max(1, reads):0} ms average, {full} whole-band scans";
+
+        public void Reset()
+        {
+            reads = 0;
+            full = 0;
+            total = 0;
+        }
+    }
+
     // OCR is noisy during card animations: one read shows a set, two empty reads hide it.
     public sealed class Debounce(int repeats = 1, int clears = 2)
     {
@@ -34,19 +60,35 @@ public sealed class AugmentWatch(Func<(int Left, int Top, int Width, int Height,
     }
 
     readonly Debounce debounce = new();
+    readonly AugmentReader.Titles titles = new();
+    int emptyReads;
     byte[] pixels = [];
 
     public bool Active { get; set; }
     public bool Debug { get; set; }
+    // Regions the overlay draws over the game, in window DIP: masked out of the capture before OCR.
+    public Func<IEnumerable<Rect>>? OwnRegions { get; set; }
     public Action<AugmentReading[]>? Cards { get; set; }
     public Action<string>? Log { get; set; }
 
-    public void Start() => _ = Task.Run(Loop);
+    public void Start()
+    {
+        titles.Load(AugmentReader.Titles.FilePath);
+        _ = Task.Run(Loop);
+    }
+
+    void SaveTitles()
+    {
+        try { titles.Save(AugmentReader.Titles.FilePath); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log?.Invoke("watch: calibration not saved: " + ex.Message); }
+    }
 
     async Task Loop()
     {
-        const int interval = 250;
+        var pace = new Pace();
         var next = DateTime.MinValue;
+        var recheck = DateTime.MinValue;
+        int seenWidth = 0, seenHeight = 0;
         bool? logged = null;
         while (!stop.IsCancellationRequested)
         {
@@ -55,6 +97,11 @@ public sealed class AugmentWatch(Func<(int Left, int Top, int Width, int Height,
                 var area = Active ? region() : null;
                 if (logged != (area != null))
                 {
+                    if (logged == true)
+                    {
+                        Log?.Invoke("watch: " + pace.Summary());
+                        pace.Reset();
+                    }
                     logged = area != null;
                     Log?.Invoke("watch: " + (area != null ? "reading the game window"
                         : "idle (overlay off, game not focused, or not ARAM Mayhem)"));
@@ -77,17 +124,58 @@ public sealed class AugmentWatch(Func<(int Left, int Top, int Width, int Height,
                     await Task.Delay(100, stop);
                     continue;
                 }
+                // A known layout for this window size is reused; a new size starts from a full scan.
+                if (window.Width != seenWidth || bandHeight != seenHeight)
+                {
+                    seenWidth = window.Width;
+                    seenHeight = bandHeight;
+                    titles.Use(window.Width, bandHeight);
+                    Log?.Invoke($"watch: calibration for {window.Width}x{bandHeight}: {(titles.Calibrated ? titles.Count + " cards" : "none, scanning the whole band")}");
+                }
                 var band = AugmentReader.Capture(window.Left, window.Top + bandTop, window.Width, bandHeight);
                 var brightness = Brightness(band);
+                double interval = 250;
                 if (Debug) Save(band);
                 if (brightness < 2) Log?.Invoke($"watch: black frame {window.Width}x{bandHeight} (exclusive fullscreen?)");
                 else
                 {
+                    // Our own badges sit inside the band: paint them out before reading.
+                    if (OwnRegions?.Invoke().ToArray() is { Length: > 0 } own)
+                        band = AugmentReader.Mask(band, own.Select(rect => new Rect(rect.X, rect.Y - bandTop / window.Scale, rect.Width, rect.Height)));
                     // 2x at 1080p, more on smaller windows: the card titles are already large text.
                     var upscale = Math.Clamp(2160.0 / window.Height, 1.5, 3);
-                    var readings = await AugmentReader.ReadCards(band, window.Scale, stop, bandTop / window.Scale, upscale);
-                    Log?.Invoke($"watch: {readings.Length} cards (brightness {brightness:0})");
-                    if (debounce.Feed(readings) is { } cards) Cards?.Invoke(cards);
+                    // Once the title strips are known, only a changed band (or a 5s recheck) is read again.
+                    var strips = titles.Calibrated ? titles.Fresh(band, DateTime.UtcNow >= recheck) : null;
+                    if (titles.Calibrated && strips == null) { }
+                    else
+                    {
+                        var clock = System.Diagnostics.Stopwatch.StartNew();
+                        var readings = strips == null
+                            ? await AugmentReader.ReadCards(band, window.Scale, stop, bandTop / window.Scale, upscale)
+                            : await AugmentReader.ReadTitles(band, strips, window.Scale, stop, bandTop / window.Scale, upscale);
+                        clock.Stop();
+                        pace.Record(clock.Elapsed.TotalMilliseconds, strips == null);
+                        interval = pace.Interval(readings.Length > 0);
+                        recheck = DateTime.UtcNow.AddSeconds(5);
+                        Log?.Invoke($"watch: {readings.Length} cards (brightness {brightness:0}, {(strips == null ? "whole band" : "titles")})");
+                        if (strips == null && readings.Length > 0)
+                        {
+                            titles.Calibrate(readings, window.Scale, bandTop, band.PixelWidth, band.PixelHeight);
+                            SaveTitles();
+                        }
+                        if (strips != null && readings.Length == 0 && ++emptyReads >= 2)
+                        {
+                            emptyReads = 0;
+                            if (titles.Alternate(window.Width, bandHeight)) Log?.Invoke("watch: trying another known card layout");
+                            else
+                            {
+                                titles.Clear();
+                                Log?.Invoke("watch: calibration dropped, next read scans the whole band");
+                            }
+                        }
+                        else if (readings.Length > 0) emptyReads = 0;
+                        if (debounce.Feed(readings) is { } cards) Cards?.Invoke(cards);
+                    }
                 }
                 next = DateTime.UtcNow + TimeSpan.FromMilliseconds(interval);
                 await Task.Delay(250, stop);

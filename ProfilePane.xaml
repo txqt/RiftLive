@@ -1,7 +1,7 @@
 <UserControl x:Class="RiftLive.ProfilePane"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Foreground="#F2F6FD">
+    Foreground="{StaticResource Tone.F2F6FD}">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="VisibleIfTrue"/>
         <Style TargetType="Expander">
@@ -29,14 +29,14 @@
                         </StackPanel>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsExpanded" Value="True"><Setter TargetName="Details" Property="Visibility" Value="Visible"/></Trigger>
-                            <Trigger SourceName="HeaderSite" Property="IsMouseOver" Value="True"><Setter TargetName="HeaderSite" Property="Foreground" Value="{DynamicResource Mint}"/></Trigger>
+                            <Trigger SourceName="HeaderSite" Property="IsMouseOver" Value="True"><Setter TargetName="HeaderSite" Property="Foreground" Value="{DynamicResource Accent.Teal}"/></Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
         <Style x:Key="Note" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#BDD0E4"/>
+            <Setter Property="Foreground" Value="{StaticResource Tone.BDD0E4}"/>
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="Margin" Value="0,4"/>
         </Style>
@@ -51,34 +51,34 @@
             <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/>
         </Grid.RowDefinitions>
         <DockPanel x:Name="SearchBar">
-            <Button x:Name="Mine" DockPanel.Dock="Left" Content="My League" Click="MyLeague" Height="36" VerticalAlignment="Bottom" Margin="0,0,12,0" ToolTip="Refresh the signed-in League account without an API key"/>
-            <Button x:Name="Verify" DockPanel.Dock="Right" Content="Test key" Click="Search" Height="36" VerticalAlignment="Bottom" Margin="12,0,0,0"/>
-            <Button DockPanel.Dock="Right" Content="API key" Click="ToggleKey" Height="36" VerticalAlignment="Bottom" Margin="12,0,0,0"/>
-            <Button x:Name="SearchButton" Style="{DynamicResource PrimaryButton}" DockPanel.Dock="Right" Content="Search" Click="Search" Height="36" VerticalAlignment="Bottom" Margin="12,0,0,0"/>
+            <Button x:Name="Mine" DockPanel.Dock="Left" Content="{DynamicResource Profile.MyLeague}" Click="MyLeague" Height="36" VerticalAlignment="Bottom" Margin="0,0,12,0" ToolTip="{DynamicResource Profile.MyLeagueTip}"/>
+            <Button x:Name="Verify" DockPanel.Dock="Right" Content="{DynamicResource Profile.TestKey}" Click="Search" Height="36" VerticalAlignment="Bottom" Margin="12,0,0,0"/>
+            <Button DockPanel.Dock="Right" Content="{DynamicResource Profile.ApiKey}" Click="ToggleKey" Height="36" VerticalAlignment="Bottom" Margin="12,0,0,0"/>
+            <Button x:Name="SearchButton" Style="{DynamicResource PrimaryButton}" DockPanel.Dock="Right" Content="{DynamicResource Common.Search}" Click="Search" Height="36" VerticalAlignment="Bottom" Margin="12,0,0,0"/>
             <StackPanel DockPanel.Dock="Right" Width="128" Margin="12,0,0,0">
                 <TextBlock x:Name="RegionLabel" Style="{StaticResource Note}"/>
-                <ComboBox x:Name="Platform" Margin="0" Height="36" AutomationProperties.Name="League server"/>
+                <ComboBox x:Name="Platform" Margin="0" Height="36" AutomationProperties.Name="{DynamicResource A11y.league-server}"/>
             </StackPanel>
             <StackPanel>
-                <TextBlock Style="{StaticResource Note}" Text="Riot ID · Name#TAG"/>
-                <TextBox x:Name="PlayerId" KeyDown="OnEnter" MaxLength="100" AutomationProperties.Name="Riot ID"/>
+                <TextBlock Style="{StaticResource Note}" Text="{DynamicResource Profile.RiotIdHint}"/>
+                <TextBox x:Name="PlayerId" KeyDown="OnEnter" MaxLength="100" AutomationProperties.Name="{DynamicResource A11y.riot-id}"/>
             </StackPanel>
         </DockPanel>
         <Border x:Name="KeyPanel" Grid.Row="1" Style="{DynamicResource Card}" Margin="0,16,0,0" Padding="16,12" Visibility="Collapsed">
             <StackPanel>
-                <TextBlock FontWeight="SemiBold" Text="Riot API key" Margin="0,0,0,8"/>
+                <TextBlock FontWeight="SemiBold" Text="{DynamicResource Profile.RiotKeyTitle}" Margin="0,0,0,8"/>
                 <DockPanel>
-                    <Button DockPanel.Dock="Right" Content="Save key" Style="{DynamicResource PrimaryButton}" Height="36" Click="Save" Margin="12,0,0,0"/>
-                    <PasswordBox x:Name="Secret" MaxLength="72" AutomationProperties.Name="New API key"/>
+                    <Button DockPanel.Dock="Right" Content="{DynamicResource Profile.SaveKey}" Style="{DynamicResource PrimaryButton}" Height="36" Click="Save" Margin="12,0,0,0"/>
+                    <PasswordBox x:Name="Secret" MaxLength="72" AutomationProperties.Name="{DynamicResource A11y.new-api-key}"/>
                 </DockPanel>
                 <TextBlock x:Name="FileHint" Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,8,0,0"/>
             </StackPanel>
         </Border>
         <DockPanel Grid.Row="2">
             <Button x:Name="PublicSearch" DockPanel.Dock="Right" Visibility="Collapsed" Click="SearchPublic"
-                    Content="Search OP.GG" ToolTip="Sends only the entered Riot ID and server to OP.GG. No API key."
+                    Content="{DynamicResource Profile.SearchPublic}" ToolTip="{DynamicResource Profile.SearchPublicTip}"
                     Margin="12,8,0,0" Height="36" IsEnabled="{Binding IsEnabled, ElementName=SearchBar}"/>
-            <TextBlock x:Name="Feedback" Style="{DynamicResource Optional}" TextWrapping="Wrap" Foreground="#F8CF7D" Margin="0,8,0,0"/>
+            <TextBlock x:Name="Feedback" Style="{DynamicResource Optional}" TextWrapping="Wrap" Foreground="{StaticResource Accent.Gold}" Margin="0,8,0,0"/>
         </DockPanel>
         <StackPanel Grid.Row="3" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,0,0,44">
             <StackPanel.Style>
@@ -90,28 +90,28 @@
                     </Style.Triggers>
                 </Style>
             </StackPanel.Style>
-            <Path Data="M25,6 A19,19 0 1 1 24.9,6 M39,39 L53,53" Stroke="#9BAEC4" StrokeThickness="3" StrokeEndLineCap="Round" HorizontalAlignment="Center" Margin="0,0,0,16"/>
-            <TextBlock Text="Find a player" Style="{DynamicResource Value}" HorizontalAlignment="Center"/>
-            <TextBlock Text="Use My League for your account. If Riot search fails, you can choose OP.GG." Foreground="#BDD0E4" Margin="0,8,0,0"/>
+            <Path Data="M25,6 A19,19 0 1 1 24.9,6 M39,39 L53,53" Stroke="{StaticResource Tone.9BAEC4}" StrokeThickness="3" StrokeEndLineCap="Round" HorizontalAlignment="Center" Margin="0,0,0,16"/>
+            <TextBlock Text="{DynamicResource Profile.FindPlayer}" Style="{DynamicResource Value}" HorizontalAlignment="Center"/>
+            <TextBlock Text="{DynamicResource Profile.FindPlayerHint}" Foreground="{StaticResource Tone.BDD0E4}" Margin="0,8,0,0"/>
         </StackPanel>
         <ScrollViewer x:Name="PublicReport" Grid.Row="3" Margin="0,16,0,0" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
             <StackPanel>
                 <Border Style="{DynamicResource Card}" Padding="20,16">
                     <StackPanel>
-                        <TextBlock Text="{Binding Name}" Style="{StaticResource Heading}" Foreground="{DynamicResource Mint}"/>
+                        <TextBlock Text="{Binding Name}" Style="{StaticResource Heading}" Foreground="{DynamicResource Accent.Teal}"/>
                         <TextBlock Text="{Binding Level}" Style="{StaticResource Note}"/>
                         <TextBlock Text="{Binding Updated}" Style="{StaticResource Note}"/>
-                        <TextBlock Text="{Binding Solo, StringFormat=Ranked Solo/Duo   ·   {0}}" TextWrapping="Wrap" Margin="0,12,0,4"/>
-                        <TextBlock Text="{Binding Flex, StringFormat=Ranked Flex   ·   {0}}" TextWrapping="Wrap"/>
+                        <TextBlock TextWrapping="Wrap" Margin="0,12,0,4"><Run Text="{DynamicResource Common.SoloQueue}"/>   ·   <Run Text="{Binding Solo, Mode=OneWay}"/></TextBlock>
+                        <TextBlock TextWrapping="Wrap"><Run Text="{DynamicResource Common.FlexQueue}"/>   ·   <Run Text="{Binding Flex, Mode=OneWay}"/></TextBlock>
                     </StackPanel>
                 </Border>
-                <TextBlock Text="Most-played champions" Style="{StaticResource Heading}" Margin="0,16,0,8"/>
+                <TextBlock Text="{DynamicResource Profile.MostPlayed}" Style="{StaticResource Heading}" Margin="0,16,0,8"/>
                 <ItemsControl ItemsSource="{Binding Champions}">
                     <ItemsControl.ItemTemplate><DataTemplate>
                         <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,6"/>
                     </DataTemplate></ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBlock Text="Champion mastery" Style="{StaticResource Heading}" Margin="0,16,0,8"/>
+                <TextBlock Text="{DynamicResource Profile.Mastery}" Style="{StaticResource Heading}" Margin="0,16,0,8"/>
                 <ItemsControl ItemsSource="{Binding Mastery}">
                     <ItemsControl.ItemTemplate><DataTemplate>
                         <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,6"/>
@@ -121,25 +121,25 @@
         </ScrollViewer>
         <ScrollViewer x:Name="Details" Grid.Row="3" Margin="0,16,0,0" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
             <StackPanel Margin="0,0,8,4">
-                <Button Content="← Back" Click="Back" HorizontalAlignment="Left" Padding="10,3" Margin="0,0,0,12"/>
+                <Button Content="{DynamicResource Common.Back}" Click="Back" HorizontalAlignment="Left" Padding="10,3" Margin="0,0,0,12"/>
                 <Border Style="{DynamicResource Card}" Padding="16">
                     <StackPanel>
-                        <TextBlock Text="{Binding Title}" FontSize="18" Foreground="{DynamicResource Mint}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Title}" FontSize="18" Foreground="{DynamicResource Accent.Teal}" FontWeight="SemiBold" TextWrapping="Wrap"/>
                         <DockPanel Margin="0,12,0,0">
                             <ContentControl Content="{Binding Me.Champion}" ContentTemplate="{DynamicResource Avatar}" Width="52" Height="52" Margin="0,0,16,0"/>
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock FontSize="18" FontWeight="SemiBold">
-                                    <Run Text="{Binding Me.Stats.TotalDamageDealtToChampions, Mode=OneWay, StringFormat=N0}"/> damage to champions
+                                    <Run Text="{Binding Me.Stats.TotalDamageDealtToChampions, Mode=OneWay, StringFormat=N0}"/> <Run Text="{DynamicResource Profile.DamageToChampions}"/>
                                 </TextBlock>
-                                <TextBlock Text="{Binding Performance}" Foreground="#BDD0E4" TextWrapping="Wrap"/>
-                                <TextBlock Text="{Binding CardScore}" Foreground="#F8CF7D"/>
+                                <TextBlock Text="{Binding Performance}" Foreground="{StaticResource Tone.BDD0E4}" TextWrapping="Wrap"/>
+                                <TextBlock Text="{Binding CardScore}" Foreground="{StaticResource Accent.Gold}"/>
                             </StackPanel>
                         </DockPanel>
-                        <TextBlock Text="{Binding Me.Summary}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Mint}" TextWrapping="Wrap" Margin="0,12,0,0"/>
+                        <TextBlock Text="{Binding Me.Summary}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Accent.Teal}" TextWrapping="Wrap" Margin="0,12,0,0"/>
                         <TextBlock Text="{Binding Me.Stats.Damage}" Margin="0,10,0,4" TextWrapping="Wrap"/>
-                        <TextBlock Text="{Binding Me.Stats.Misc}" TextWrapping="Wrap" Foreground="#BDD0E4"/>
-                        <TextBlock Text="{Binding LiveStats}" TextWrapping="Wrap" Foreground="#BDD0E4"/>
-                        <TextBlock Text="{Binding Me.Augments}" TextWrapping="Wrap" Foreground="#F8CF7D" Margin="0,6,0,0"/>
+                        <TextBlock Text="{Binding Me.Stats.Misc}" TextWrapping="Wrap" Foreground="{StaticResource Tone.BDD0E4}"/>
+                        <TextBlock Text="{Binding LiveStats}" TextWrapping="Wrap" Foreground="{StaticResource Tone.BDD0E4}"/>
+                        <TextBlock Text="{Binding Me.Augments}" TextWrapping="Wrap" Foreground="{StaticResource Accent.Gold}" Margin="0,6,0,0"/>
                         <ItemsControl ItemsSource="{Binding Me.Stats.Items}" Margin="0,10,0,0">
                             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate><DataTemplate>
@@ -153,7 +153,7 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <StackPanel Margin="0,0,12,12">
-                                <TextBlock Text="{Binding Label}" Foreground="#75B6FF" FontSize="16"/>
+                                <TextBlock Text="{Binding Label}" Foreground="{StaticResource Accent.Blue}" FontSize="16"/>
                                 <ItemsControl ItemsSource="{Binding Players}" ItemTemplate="{DynamicResource GameRow}"/>
                             </StackPanel>
                         </DataTemplate>
@@ -166,17 +166,17 @@
                 <Border Style="{DynamicResource Card}" Padding="20,16">
                     <UniformGrid Columns="3">
                         <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                            <TextBlock Style="{StaticResource Heading}" Text="{Binding RiotId}" Foreground="{DynamicResource Mint}" ToolTip="{Binding RiotId}"/>
-                            <TextBlock Style="{StaticResource Note}"><Run Text="{Binding Platform, Mode=OneWay}"/> · Level <Run Text="{Binding Level, Mode=OneWay}"/></TextBlock>
+                            <TextBlock Style="{StaticResource Heading}" Text="{Binding RiotId}" Foreground="{DynamicResource Accent.Teal}" ToolTip="{Binding RiotId}"/>
+                            <TextBlock Style="{StaticResource Note}"><Run Text="{Binding Platform, Mode=OneWay}"/> · <Run Text="{DynamicResource Common.Level}"/> <Run Text="{Binding Level, Mode=OneWay}"/></TextBlock>
                         </StackPanel>
                         <StackPanel>
-                            <TextBlock Style="{StaticResource Note}" Text="Ranked Solo/Duo"/>
-                            <TextBlock Style="{StaticResource Heading}" Text="{Binding Solo.Label, FallbackValue=Unranked}"/>
+                            <TextBlock Style="{StaticResource Note}" Text="{DynamicResource Common.SoloQueue}"/>
+                            <TextBlock><TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Heading}"><Setter Property="Text" Value="{Binding Solo.Label}"/><Style.Triggers><DataTrigger Binding="{Binding Solo}" Value="{x:Null}"><Setter Property="Text" Value="{DynamicResource Profile.Unranked}"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
                             <TextBlock Style="{StaticResource Note}" Text="{Binding Solo.Record}"/>
                         </StackPanel>
                         <StackPanel>
-                            <TextBlock Style="{StaticResource Note}" Text="Ranked Flex"/>
-                            <TextBlock Style="{StaticResource Heading}" Text="{Binding Flex.Label, FallbackValue=Unranked}"/>
+                            <TextBlock Style="{StaticResource Note}" Text="{DynamicResource Common.FlexQueue}"/>
+                            <TextBlock><TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Heading}"><Setter Property="Text" Value="{Binding Flex.Label}"/><Style.Triggers><DataTrigger Binding="{Binding Flex}" Value="{x:Null}"><Setter Property="Text" Value="{DynamicResource Profile.Unranked}"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
                             <TextBlock Style="{StaticResource Note}" Text="{Binding Flex.Record}"/>
                         </StackPanel>
                     </UniformGrid>
@@ -189,15 +189,15 @@
                             </Style.Triggers>
                         </Style>
                     </StackPanel.Style>
-                    <Expander x:Name="LpDetails" Header="{Binding Lp.Heading}" Foreground="{DynamicResource Mint}" Margin="0,12,0,0">
+                    <Expander x:Name="LpDetails" Header="{Binding Lp.Heading}" Foreground="{DynamicResource Accent.Teal}" Margin="0,12,0,0">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap" Text="Only matches with a matching League LP notification are saved on this PC. Missing roles are not inferred."/>
+                            <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap" Text="{DynamicResource Profile.LpNote}"/>
                             <TextBlock Text="{Binding Lp.Totals}" TextWrapping="Wrap" Margin="0,8"/>
-                            <ListBox ItemsSource="{Binding Lp.Entries}" DisplayMemberPath="Line" MaxHeight="180" AutomationProperties.Name="Recorded LP changes" Background="#101824" BorderThickness="0"/>
+                            <ListBox ItemsSource="{Binding Lp.Entries}" DisplayMemberPath="Line" MaxHeight="180" AutomationProperties.Name="{DynamicResource A11y.recorded-lp-changes}" Background="{StaticResource Tone.101824}" BorderThickness="0"/>
                         </StackPanel>
                     </Expander>
                 </StackPanel>
-                <TextBlock Text="Match history" Style="{StaticResource Heading}" Margin="0,16,0,12"/>
+                <TextBlock Text="{DynamicResource Profile.MatchHistory}" Style="{StaticResource Heading}" Margin="0,16,0,12"/>
                 <ItemsControl ItemsSource="{Binding Games}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
@@ -210,7 +210,7 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel>
                                         <TextBlock Text="{Binding Result}" FontWeight="SemiBold" Foreground="{Binding Color}"/>
-                                        <TextBlock Text="{Binding Rank}" FontWeight="SemiBold" Foreground="{DynamicResource Mint}" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding Rank}" FontWeight="SemiBold" Foreground="{DynamicResource Accent.Teal}" TextTrimming="CharacterEllipsis"/>
                                         <TextBlock Text="{Binding Duration}" Style="{StaticResource Note}"/>
                                     </StackPanel>
                                     <StackPanel Grid.Column="1">
@@ -226,17 +226,17 @@
                                         <TextBlock Text="{Binding Stats.Ratio}" Style="{StaticResource Note}"/>
                                     </StackPanel>
                                     <StackPanel Grid.Column="4">
-                                        <TextBlock Text="{Binding Stats.CreepScore, StringFormat={}{0} CS}"/>
+                                        <TextBlock><Run Text="{Binding Stats.CreepScore, Mode=OneWay}"/> <Run Text="{DynamicResource Stats.Cs}"/></TextBlock>
                                         <TextBlock Text="{Binding Pace}" Style="{StaticResource Note}"/>
                                     </StackPanel>
                                     <StackPanel Grid.Column="5">
-                                        <TextBlock Text="{Binding Gold, StringFormat=N0}" Foreground="#F8CF7D"/>
-                                        <TextBlock Text="Gold earned" Style="{StaticResource Note}"/>
+                                        <TextBlock Text="{Binding Gold, StringFormat=N0}" Foreground="{StaticResource Accent.Gold}"/>
+                                        <TextBlock Text="{DynamicResource Profile.GoldEarned}" Style="{StaticResource Note}"/>
                                     </StackPanel>
                                 </Grid>
-                                <Button Content="Match details" Click="OpenMatchDetails" Tag="{Binding}"
+                                <Button Content="{DynamicResource Profile.MatchDetails}" Click="OpenMatchDetails" Tag="{Binding}"
                                         Visibility="{Binding HasSource, Converter={StaticResource VisibleIfTrue}}"
-                                        HorizontalAlignment="Left" Padding="10,3" Margin="0,6,0,0" Foreground="#BDD0E4"/>
+                                        HorizontalAlignment="Left" Padding="10,3" Margin="0,6,0,0" Foreground="{StaticResource Tone.BDD0E4}"/>
                                 </StackPanel>
                             </Border>
                         </DataTemplate>

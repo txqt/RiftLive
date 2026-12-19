@@ -28,8 +28,8 @@ public partial class AdviceView : UserControl
         var rows = team.For(ids);
         Cards.ItemsSource = rows;
         var count = rows.Count(p => p.Items.Length > 0);
-        Source.Text = $"OP.GG · {team.Builds.Length}/{team.Checked} recent Pro lineups verified · {team.Pairs.Length} Master+ pairs" +
-            (count == 0 ? "\nNo verified Pro build for these allies." : $"\nMatching Pro builds: {count} · At least one shared ally · Not a win prediction");
+        Source.Text = Lang.T("Advice.ProTeamSource", team.Builds.Length, team.Checked, team.Pairs.Length) +
+            (count == 0 ? "\n" + Lang.T("Advice.NoProForAllies") : "\n" + Lang.T("Advice.MatchingPro", count));
     }
     Recommendation[] pros = [];
     int requestId;
@@ -43,19 +43,22 @@ public partial class AdviceView : UserControl
     public AdviceView()
     {
         InitializeComponent();
-        Sort.ItemsSource = new[] { "Recommended", "Win rate", "Common", "Pro builds · Ranked", "Tournament builds", "One-trick builds", "Master+ · Ranked", "Playstyle builds", "Builds with allies" };
+        // Re-renders the shown build when the language changes.
+        Lang.Changed += () => { FillSort(); FillPosition(); FillOpponents(); if (current != null) Show(current); };
+        FillSort();
         Ally.SelectionChanged += (_, _) => ShowTeam();
         Styles.SelectionChanged += (_, _) =>
         {
             if (Sort.SelectedIndex != Playstyle || Styles.SelectedItem is not Meta.Playstyle style) return;
             Cards.ItemsSource = style.Rows;
-            Source.Text = $"Blitz.gg · {style.Patch} · Adjusted win rate · Most common choices within this style";
+            Source.Text = Lang.T("Advice.PlaystyleSource", style.Patch);
         };
         OtpRegion.ItemsSource = RiotApi.Regions.Keys;
         OtpRegion.SelectedItem = RiotSettings.DetectPlatform() ?? "VN2";
         OtpRegion.SelectionChanged += (_, _) => { if (Sort.SelectedIndex == Otp) LoadSelection(); };
         Sort.SelectedIndex = 0;
-        Position.ItemsSource = new[] { "All roles", "top", "jungle", "mid", "adc", "support" };
+        Position.SelectedValuePath = "Tag";
+        FillPosition();
         Position.SelectedIndex = 0;
         Opponent.SelectionChanged += (_, _) => Filter();
         Position.SelectionChanged += (_, _) => Filter();
@@ -70,19 +73,19 @@ public partial class AdviceView : UserControl
         var vs = Opponent.SelectedValue is int id ? id : 0;
         var query = ProSearch.Text.Trim();
         var rows = pros.Where(p => (vs == 0 || p.Opponent == vs) &&
-            (Position.SelectedIndex <= 0 || p.Position == (string)Position.SelectedItem) &&
+            (Position.SelectedIndex <= 0 || p.Position == Position.SelectedValue as string) &&
             (Wins.IsChecked != true || p.Stats.StartsWith("WIN")) &&
             (Latest.IsChecked != true || p.Patch == current.Patch) &&
             (p.Kind.Contains(query, StringComparison.OrdinalIgnoreCase) || p.Stats.Contains(query, StringComparison.OrdinalIgnoreCase))).ToArray();
         Cards.ItemsSource = rows;
         var source = Sort.SelectedIndex switch
         {
-            Tournament => "Games of Legends · Tournaments",
-            Otp => "Blitz.gg OTP list × OP.GG ranked matches",
-            _ => "OP.GG Esports · Ranked · Local time"
+            Tournament => Lang.T("Advice.GolSource"),
+            Otp => Lang.T("Advice.OtpSource"),
+            _ => Lang.T("Advice.ProSource")
         };
-        Source.Text = $"{source} · {rows.Length}/{pros.Length} games · Final items";
-        if (rows.Length == 0) Source.Text += " · No matching samples";
+        Source.Text = Lang.T("Advice.GamesCount", source, rows.Length, pros.Length);
+        if (rows.Length == 0) Source.Text += Lang.T("Advice.NoMatchingSamples");
     }
 
     public static bool Unavailable(Exception ex) => ex is HttpRequestException or OperationCanceledException or FormatException or RegexMatchTimeoutException or System.Text.Json.JsonException;
@@ -92,7 +95,7 @@ public partial class AdviceView : UserControl
         Clear();
         if (mode == null || !Loadout.Champions.TryGetValue(id, out var entry)) return null;
         Header.Text = entry.Name + "  /  " + Meta.Label(mode);
-        Source.Text = "Loading recommendations…";
+        Source.Text = Lang.T("Advice.LoadingRecs");
         var pending = request = CancellationTokenSource.CreateLinkedTokenSource(token);
         try
         {
@@ -105,7 +108,7 @@ public partial class AdviceView : UserControl
         }
         catch (Exception ex) when (Unavailable(ex))
         {
-            if (request == pending) Source.Text = "No build available from the public source. Try again later.";
+            if (request == pending) Source.Text = Lang.T("Advice.NoBuild");
             return null;
         }
     }
@@ -138,9 +141,38 @@ public partial class AdviceView : UserControl
     public void Show(Advice data)
     {
         current = data;
-        Header.Text = Loadout.Champions[data.Id].Name + "  /  Builds";
+        Header.Text = Lang.T("Advice.Header", Loadout.Champions[data.Id].Name, Lang.T("Nav.Builds"));
         Sort.Visibility = Visibility.Visible;
         UpdateRows();
+    }
+
+    // Rebuilt on language change; the selection is kept by index or stable tag.
+    void FillSort()
+    {
+        int index = Sort.SelectedIndex;
+        Sort.ItemsSource = new[] { "Common.Recommended", "Advice.SortWinRate", "Advice.SortCommon", "Advice.SortPro", "Advice.SortTournament", "Advice.SortOtp", "Advice.SortMaster", "Advice.SortPlaystyle", "Advice.SortAllies" }.Select(key => Lang.Item(key)).ToArray();
+        Sort.SelectedIndex = index >= 0 ? index : 0;
+    }
+
+    int[] opponents = [];
+    // Rebuilt on language change; the chosen opponent is kept by id.
+    void FillOpponents()
+    {
+        if (opponents.Length == 0) return;
+        var selected = Opponent.SelectedValue as int?;
+        var options = new Dictionary<int, string> { [0] = Lang.T("Advice.AllMatchups") };
+        foreach (var id in opponents) options[id] = Lang.T("Advice.Versus", Loadout.Champions[id].Name);
+        Opponent.ItemsSource = options.Select(p =>
+            new { p.Key, Option = p.Value, Portrait = Loadout.Champions.GetValueOrDefault(p.Key)?.Portrait }).ToArray();
+        Opponent.SelectedValue = selected ?? 0;
+    }
+
+    void FillPosition()
+    {
+        var selected = Position.SelectedValue;
+        Position.ItemsSource = new[] { ("", "Meta.AllRoles"), ("top", "Play.Top"), ("jungle", "Play.Jungle"), ("mid", "Play.Mid"), ("adc", "Play.Bot"), ("support", "Play.Support") }
+            .Select(x => Lang.Item(x.Item2, x.Item1)).ToArray();
+        if (selected != null) Position.SelectedValue = selected;
     }
 
     void UpdateRows()
@@ -152,7 +184,7 @@ public partial class AdviceView : UserControl
         if (Sort.SelectedIndex is 1 or 2)
             rows = rows.GroupBy(r => r.Kind).SelectMany(g => g.OrderByDescending(r => Sort.SelectedIndex == 1 ? r.Win : r.Pick));
         Cards.ItemsSource = rows.ToArray();
-        Source.Text = data.Source + (data.Rows.Any(r => r.Win != null) ? "  ·  Pick % / games / win %" : "  ·  No rates published");
+        Source.Text = data.Source + (data.Rows.Any(r => r.Win != null) ? Lang.T("Advice.RatesSuffix") : Lang.T("Advice.NoRates"));
         Runes.ItemsSource = data.Perks.Length == 9 ? Loadout.Icons(data.Perks.Take(6).Select(id => $"r{id}")) : null;
         var named = Augment.Named(data.Augments);
         Icons.Preload(named.SelectMany(a => new[] { a.IconUrl, a.LargeIconUrl }));
@@ -179,10 +211,10 @@ public partial class AdviceView : UserControl
         AugmentChips.ItemsSource = null;
         if (selection is Otp or MasterPlus && (data.Mode != "ranked" || data.Lane == ""))
         {
-            Source.Text = "Choose a Ranked champion with a known role.";
+            Source.Text = Lang.T("Advice.ChooseRankedChampion");
             return;
         }
-        Source.Text = "Loading public builds…";
+        Source.Text = Lang.T("Advice.LoadingPublicBuilds");
         ProSearch.Clear();
         Wins.IsChecked = Latest.IsChecked = false;
         var token = request?.Token ?? default;
@@ -192,7 +224,7 @@ public partial class AdviceView : UserControl
             {
                 if (data.Mode != "ranked" || data.Queue is not (0 or 420) || data.Lane == "" || data.Patch == "")
                 {
-                    Source.Text = "Select a Ranked Solo/Duo champion with a known role and patch.";
+                    Source.Text = Lang.T("Advice.SelectRankedChampion");
                     return;
                 }
                 var samples = await Meta.TeamGuides(data, token);
@@ -213,7 +245,7 @@ public partial class AdviceView : UserControl
                 if (sequence != requestId || current != data) return;
                 if (styles.Length == 0)
                 {
-                    Source.Text = "No playstyles verified for this queue, role and patch.";
+                    Source.Text = Lang.T("Advice.NoPlaystyles");
                     return;
                 }
                 Styles.ItemsSource = styles;
@@ -237,11 +269,9 @@ public partial class AdviceView : UserControl
             };
             if (sequence != requestId || current != data) return;
             pros = pro;
-            var opponents = new Dictionary<int, string> { [0] = "All matchups" };
-            foreach (var id in pros.Select(p => p.Opponent).Distinct().Where(Loadout.Champions.ContainsKey).OrderBy(id => Loadout.Champions[id].Name))
-                opponents[id] = "vs " + Loadout.Champions[id].Name;
-            Opponent.ItemsSource = opponents.Select(p =>
-                new { p.Key, Option = p.Value, Portrait = Loadout.Champions.GetValueOrDefault(p.Key)?.Portrait }).ToArray();
+            opponents = pros.Select(p => p.Opponent).Distinct().Where(Loadout.Champions.ContainsKey)
+                .OrderBy(id => Loadout.Champions[id].Name).ToArray();
+            FillOpponents();
             Opponent.SelectedIndex = 0;
             Position.SelectedIndex = 0;
             Position.IsEnabled = selection == Ranked;
@@ -252,7 +282,7 @@ public partial class AdviceView : UserControl
         }
         catch (Exception ex) when (Unavailable(ex))
         {
-            if (sequence == requestId && current == data) Source.Text = "Builds unavailable from this source.";
+            if (sequence == requestId && current == data) Source.Text = Lang.T("Advice.BuildsUnavailable");
         }
     }
 }

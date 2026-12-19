@@ -8,6 +8,14 @@ public record Augment(int Id, string Name, string Vietnamese, string Rarity, str
 {
     // CommunityDragon serves the icons under the lowercased asset path without the /lol-game-data prefix.
     const string IconBase = "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default";
+    // Follows the language setting; English stays the fallback.
+    public string Label => Lang.Vietnamese && Vietnamese != "" ? Vietnamese : Name;
+    public string Other => Lang.Vietnamese ? Name : Vietnamese;
+    public string RarityLabel => Rarity switch
+    {
+        "Gold" => Lang.T("Rarity.Gold"), "Silver" => Lang.T("Rarity.Silver"),
+        "Prismatic" => Lang.T("Rarity.Prismatic"), "Event" => Lang.T("Rarity.Event"), _ => Rarity
+    };
     public string? IconUrl => Icon == null ? null : IconBase + "/assets/" + Relative(Icon);
     public string? LargeIconUrl => LargeIcon == null ? null : IconBase + "/assets/" + Relative(LargeIcon);
     public ImageSource? LargeIconImage => Icons.Get(LargeIconUrl);
@@ -45,6 +53,7 @@ public record Augment(int Id, string Name, string Vietnamese, string Rarity, str
 
     public string Color => Rarity switch
     {
-        "Gold" => "#E8B84B", "Prismatic" => "#B07CFF", "Event" => "#56E2C6", "Silver" => "#C0C8D4", _ => "#ABBBCE"
+        "Gold" => Palette.Hex("Accent.GoldRarity"), "Prismatic" => Palette.Hex("Accent.Purple"), "Event" => Palette.Hex("Accent.Teal"),
+        "Silver" => Palette.Hex("Accent.Silver"), _ => Palette.Hex("Accent.Neutral")
     };
 }

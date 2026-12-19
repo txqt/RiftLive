@@ -1,5 +1,5 @@
 <UserControl x:Class="RiftLive.DraftPane" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:RiftLive"
-             Foreground="#F2F6FD">
+             Foreground="{StaticResource Tone.F2F6FD}">
     <UserControl.Resources>
         <Style x:Key="Label" TargetType="TextBlock">
             <Setter Property="FontSize" Value="18"/>
@@ -12,13 +12,13 @@
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                     <TextBlock Text="{Binding Hint}" Style="{DynamicResource Small}"/>
-                    <TextBlock Text="{Binding Damage}" Style="{DynamicResource Optional}" FontSize="13" Foreground="#BDD0E4" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding Damage}" Style="{DynamicResource Optional}" FontSize="13" Foreground="{StaticResource Tone.BDD0E4}" TextWrapping="Wrap"/>
                 </StackPanel>
             </DockPanel>
         </DataTemplate>
         <DataTemplate x:Key="BenchRow">
             <Button Click="Special" Tag="{Binding}" Background="Transparent" BorderThickness="0" Padding="4,2"
-                    Cursor="Hand" HorizontalContentAlignment="Left" ToolTip="Swap to this champion now">
+                    Cursor="Hand" HorizontalContentAlignment="Left" ToolTip="{DynamicResource Draft.TipSwap}">
                 <ContentControl Content="{Binding Player}" ContentTemplate="{StaticResource Row}"/>
             </Button>
         </DataTemplate>
@@ -26,7 +26,7 @@
             <DockPanel Margin="0,4">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0">
                     <Button Content="{Binding Caption}" Visibility="{Binding Visible}" Click="Special" Tag="{Binding}" FontSize="13" Padding="8,4"/>
-                    <Button Content="No" Visibility="{Binding Decline}" Click="Special" Tag="{Binding}" FontSize="13" Padding="8,4" Margin="4,0,0,0"/>
+                    <Button Content="{DynamicResource Common.No}" Visibility="{Binding Decline}" Click="Special" Tag="{Binding}" FontSize="13" Padding="8,4" Margin="4,0,0,0"/>
                 </StackPanel>
                 <ContentControl Content="{Binding Player}" ContentTemplate="{StaticResource Row}"/>
             </DockPanel>
@@ -34,31 +34,31 @@
     </UserControl.Resources>
     <DockPanel Margin="24,16,24,0" MaxWidth="1400">
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
-            <TextBlock x:Name="TimeLeft" DockPanel.Dock="Right" Style="{DynamicResource Value}" Foreground="{DynamicResource Mint}"/>
+            <TextBlock x:Name="TimeLeft" DockPanel.Dock="Right" Style="{DynamicResource Value}" Foreground="{DynamicResource Accent.Teal}"/>
             <Button x:Name="MayhemSource" DockPanel.Dock="Right" Visibility="Collapsed" Click="SwitchSource"
-                    Content="Prefer: Blitz.gg" Padding="12,2" Margin="12,0,20,0" ToolTip="Switch Mayhem tier lists only. Builds require the dedicated Mayhem guide."/>
-            <TextBlock x:Name="TierSource" DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="#BDD0E4"/>
-            <TextBlock x:Name="PhaseLabel" Text="Connecting to League Client…" Style="{DynamicResource Value}"/>
+                    Content="{DynamicResource Draft.PreferBlitz}" Padding="12,2" Margin="12,0,20,0" ToolTip="{DynamicResource Draft.TipMayhemTiers}"/>
+            <TextBlock x:Name="TierSource" DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="{StaticResource Tone.BDD0E4}"/>
+            <TextBlock x:Name="PhaseLabel" Text="{DynamicResource Draft.Connecting}" Style="{DynamicResource Value}"/>
         </DockPanel>
         <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,12">
-            <TextBlock Text="Auto-import after lock-in" VerticalAlignment="Center" Foreground="#BDD0E4" Margin="0,0,16,0"/>
-            <CheckBox x:Name="AutoItems" Content="Items" Margin="0,0,20,0" ToolTip="Refresh Rift Live auto sets for this champion. Personal sets are kept."/>
-            <CheckBox x:Name="AutoRunes" Content="Runes" Margin="0,0,20,0" ToolTip="Create and activate a new recommended page using a free slot. No pages are deleted."/>
-            <CheckBox x:Name="AutoSpells" Content="Spells" Margin="0,0,20,0" ToolTip="Apply the recommended pair using your Flash preference."/>
-            <CheckBox x:Name="FocusDraft" Content="Focus on draft" IsChecked="True"/>
+            <TextBlock Text="{DynamicResource Draft.AutoImport}" VerticalAlignment="Center" Foreground="{StaticResource Tone.BDD0E4}" Margin="0,0,16,0"/>
+            <CheckBox x:Name="AutoItems" Content="{DynamicResource Draft.Items}" Margin="0,0,20,0" ToolTip="{DynamicResource Draft.TipRefreshSets}"/>
+            <CheckBox x:Name="AutoRunes" Content="{DynamicResource Draft.Runes}" Margin="0,0,20,0" ToolTip="{DynamicResource Draft.TipCreatePage}"/>
+            <CheckBox x:Name="AutoSpells" Content="{DynamicResource Draft.Spells}" Margin="0,0,20,0" ToolTip="{DynamicResource Draft.TipApplySpells}"/>
+            <CheckBox x:Name="FocusDraft" Content="{DynamicResource Draft.Focus}" IsChecked="True"/>
         </WrapPanel>
-        <TextBlock x:Name="Feedback" Style="{DynamicResource Optional}" DockPanel.Dock="Bottom" Foreground="#F8CF7D" Margin="0,8,0,0" TextWrapping="Wrap" MinHeight="20"/>
+        <TextBlock x:Name="Feedback" Style="{DynamicResource Optional}" DockPanel.Dock="Bottom" Foreground="{StaticResource Accent.Gold}" Margin="0,8,0,0" TextWrapping="Wrap" MinHeight="20"/>
         <Grid>
             <StackPanel x:Name="Waiting" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,44">
-                <TextBlock HorizontalAlignment="Center" Style="{DynamicResource Value}" Text="Before the match"/>
-                <TextBlock x:Name="Hint" Text="Open League Client to begin" TextWrapping="Wrap" Width="500" TextAlignment="Center" Foreground="#BDD0E4" Margin="0,12,0,16"/>
-                <TextBlock Text="You decide when to accept, pick, lock in or ban" Style="{DynamicResource Small}" TextAlignment="Center"/>
+                <TextBlock HorizontalAlignment="Center" Style="{DynamicResource Value}" Text="{DynamicResource Draft.BeforeMatch}"/>
+                <TextBlock x:Name="Hint" Text="{DynamicResource Draft.OpenClient}" TextWrapping="Wrap" Width="500" TextAlignment="Center" Foreground="{StaticResource Tone.BDD0E4}" Margin="0,12,0,16"/>
+                <TextBlock Text="{DynamicResource Draft.YouDecide}" Style="{DynamicResource Small}" TextAlignment="Center"/>
             </StackPanel>
             <Grid x:Name="Board" Visibility="Collapsed">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="0.86*"/><ColumnDefinition Width="1.08*"/><ColumnDefinition Width="1.28*"/></Grid.ColumnDefinitions>
                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
                 <DockPanel x:Name="BenchSection" Grid.ColumnSpan="3" Visibility="Collapsed" Margin="0,0,0,12">
-                    <TextBlock Text="Bench" Style="{StaticResource Label}" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                    <TextBlock Text="{DynamicResource Draft.Bench}" Style="{StaticResource Label}" VerticalAlignment="Center" Margin="0,0,16,0"/>
                     <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
                         <ItemsControl x:Name="Bench" ItemTemplate="{StaticResource BenchRow}">
                             <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -71,14 +71,14 @@
                 <Border Grid.Row="1" Style="{DynamicResource Card}" Padding="16">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource Label}" Foreground="#75B6FF" Text="Your team"/>
+                            <TextBlock Style="{StaticResource Label}" Foreground="{StaticResource Accent.Blue}" Text="{DynamicResource Draft.YourTeam}"/>
                             <ItemsControl x:Name="Allies" ItemTemplate="{StaticResource SwapRow}"/>
-                            <TextBlock x:Name="Damage" Style="{DynamicResource Optional}" TextWrapping="Wrap" Foreground="#BDD0E4" Margin="0,8"/>
+                            <TextBlock x:Name="Damage" Style="{DynamicResource Optional}" TextWrapping="Wrap" Foreground="{StaticResource Tone.BDD0E4}" Margin="0,8"/>
                             <StackPanel x:Name="NormalTeams">
-                            <TextBlock Style="{StaticResource Label}" Foreground="#FF8291" Text="Opponents" Margin="0,16,0,8"/>
+                            <TextBlock Style="{StaticResource Label}" Foreground="{StaticResource Accent.Red}" Text="{DynamicResource Draft.Opponents}" Margin="0,16,0,8"/>
                             <ItemsControl x:Name="Enemies" ItemTemplate="{StaticResource Row}"/>
-                            <TextBlock Text="Banned" Style="{StaticResource Label}" Margin="0,16,0,4"/>
-                            <TextBlock x:Name="Banned" Foreground="#BDD0E4" TextWrapping="Wrap"/>
+                            <TextBlock Text="{DynamicResource Draft.Banned}" Style="{StaticResource Label}" Margin="0,16,0,4"/>
+                            <TextBlock x:Name="Banned" Foreground="{StaticResource Tone.BDD0E4}" TextWrapping="Wrap"/>
                             </StackPanel>
                         </StackPanel>
                     </ScrollViewer>
@@ -86,20 +86,20 @@
                 <Border Grid.Row="1" x:Name="ChoicePanel" Grid.Column="1" Grid.ColumnSpan="2" Style="{DynamicResource Card}" Margin="12,0,0,0" Padding="16" Visibility="Collapsed">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="Pick a champion" HorizontalAlignment="Center" Style="{DynamicResource Value}" Margin="0,8"/>
+                            <TextBlock Text="{DynamicResource Draft.PickChampion}" HorizontalAlignment="Center" Style="{DynamicResource Value}" Margin="0,8"/>
                             <ItemsControl x:Name="Offers">
                                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate><DataTemplate>
                                     <Button Click="Special" Tag="{Binding}" IsEnabled="{Binding Enabled}" Padding="0" Margin="4" AutomationProperties.Name="{Binding Player.Title}">
                                         <StackPanel Width="152" Margin="0,0,0,16">
                                             <ContentControl Margin="16" Width="48" Height="48" UseLayoutRounding="True" Content="{Binding Player.Entry}" ContentTemplate="{DynamicResource Avatar}"/>
-                                            <TextBlock Text="{Binding Player.Title}" Foreground="#F2F6FD" FontSize="16" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                            <TextBlock Text="{Binding Player.Hint}" Style="{DynamicResource Optional}" Foreground="#BDD0E4" HorizontalAlignment="Center" Margin="0,8,0,0"/>
+                                            <TextBlock Text="{Binding Player.Title}" Foreground="{StaticResource Tone.F2F6FD}" FontSize="16" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding Player.Hint}" Style="{DynamicResource Optional}" Foreground="{StaticResource Tone.BDD0E4}" HorizontalAlignment="Center" Margin="0,8,0,0"/>
                                         </StackPanel>
                                     </Button>
                                 </DataTemplate></ItemsControl.ItemTemplate>
                             </ItemsControl>
-                            <TextBlock x:Name="OfferHint" Foreground="#BDD0E4" TextWrapping="Wrap" TextAlignment="Center" Margin="8,12"/>
+                            <TextBlock x:Name="OfferHint" Foreground="{StaticResource Tone.BDD0E4}" TextWrapping="Wrap" TextAlignment="Center" Margin="8,12"/>
                         </StackPanel>
                     </ScrollViewer>
                 </Border>
@@ -108,43 +108,60 @@
                 </Border>
                 <Border Grid.Row="1" x:Name="SearchPanel" Grid.Column="1" Style="{DynamicResource Card}" Margin="12,0" Padding="16">
                     <DockPanel>
-                        <TextBlock DockPanel.Dock="Top" Text="Find a champion" Style="{StaticResource Label}"/>
-                        <TextBox DockPanel.Dock="Top" x:Name="Query" TextChanged="Filter" AutomationProperties.Name="Search champions" Margin="0,0,0,8"/>
+                        <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Draft.FindChampion}" Style="{StaticResource Label}"/>
+                        <TextBox DockPanel.Dock="Top" x:Name="Query" TextChanged="Filter" AutomationProperties.Name="{DynamicResource A11y.search-champions}" Margin="0,0,0,8"/>
                         <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
                             <TextBlock x:Name="Selection" FontWeight="SemiBold" Margin="0,0,0,8" TextTrimming="CharacterEllipsis"/>
                             <UniformGrid Columns="2">
-                                <Button x:Name="Pick" Content="Pick" Click="Act" Padding="8,0" Height="36" Margin="0,0,4,0"/>
-                                <Button x:Name="Commit" Style="{DynamicResource PrimaryButton}" Content="Lock in" Click="Act" Padding="8,0" Height="36" Margin="4,0,0,0"/>
+                                <Button x:Name="Pick" Content="{DynamicResource Draft.Pick}" Click="Act" Padding="8,0" Height="36" Margin="0,0,4,0"/>
+                                <Button x:Name="Commit" Style="{DynamicResource PrimaryButton}" Content="{DynamicResource Draft.LockIn}" Click="Act" Padding="8,0" Height="36" Margin="4,0,0,0"/>
                             </UniformGrid>
                             <TextBlock x:Name="ActionHint" Style="{DynamicResource Small}" TextWrapping="Wrap" Margin="0,8,0,0"/>
                         </StackPanel>
-                        <ListBox x:Name="Results" SelectionChanged="Selected" ItemTemplate="{StaticResource Row}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" Background="#101824" BorderThickness="0" AutomationProperties.Name="Champions"/>
+                        <ListBox x:Name="Results" SelectionChanged="Selected" ItemTemplate="{StaticResource Row}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" Background="{StaticResource Tone.101824}" BorderThickness="0" AutomationProperties.Name="{DynamicResource A11y.champions}"/>
                     </DockPanel>
                 </Border>
                 <Border Grid.Row="1" x:Name="SavedPanel" Grid.Column="2" Style="{DynamicResource Card}" Padding="16">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel x:Name="LoadoutPanel" Margin="0,0,4,0">
-                            <TextBlock x:Name="BuildTitle" Style="{StaticResource Label}" Text="Saved builds" TextWrapping="Wrap"/>
-                            <ComboBox x:Name="Build" Margin="0" DisplayMemberPath="Name" SelectionChanged="BuildChanged" AutomationProperties.Name="Saved build"/>
+                            <TextBlock x:Name="BuildTitle" Style="{StaticResource Label}" Text="{DynamicResource Draft.SavedBuilds}" TextWrapping="Wrap"/>
+                            <ComboBox x:Name="Build" Margin="0" DisplayMemberPath="Name" SelectionChanged="BuildChanged" AutomationProperties.Name="{DynamicResource A11y.saved-build}"/>
                             <ItemsControl x:Name="ItemIcons" Style="{DynamicResource IconRow}" Margin="0,8,0,4"/>
-                            <TextBlock x:Name="ItemNames" Style="{DynamicResource Optional}" Foreground="#BDD0E4" TextWrapping="Wrap" Margin="0,8"/>
-                            <Button x:Name="AddItems" Content="Add item set" Click="Act" Padding="12,0"/>
-                            <TextBlock Text="Runes &amp; shards" Style="{StaticResource Label}" Margin="0,16,0,4"/>
+                            <TextBlock x:Name="ItemNames" Style="{DynamicResource Optional}" Foreground="{StaticResource Tone.BDD0E4}" TextWrapping="Wrap" Margin="0,8"/>
+                            <Button x:Name="AddItems" Content="{DynamicResource Draft.AddItemSet}" Click="Act" Padding="12,0"/>
+                            <TextBlock Text="{DynamicResource Draft.RunesShards}" Style="{StaticResource Label}" Margin="0,16,0,4"/>
                             <ItemsControl x:Name="RuneIcons" Style="{DynamicResource IconRow}" Margin="0,4,0,0"/>
-                            <TextBlock x:Name="RuneNames" Style="{DynamicResource Optional}" Foreground="#BDD0E4" TextWrapping="Wrap" Margin="0,4"/>
+                            <TextBlock x:Name="RuneNames" Style="{DynamicResource Optional}" Foreground="{StaticResource Tone.BDD0E4}" TextWrapping="Wrap" Margin="0,4"/>
                             <UniformGrid Columns="2">
-                                <ComboBox x:Name="ShardA" FontSize="14" DisplayMemberPath="Value" SelectedValuePath="Key" AutomationProperties.Name="Offense shard"/>
-                                <ComboBox x:Name="ShardB" Margin="0,4" FontSize="14" DisplayMemberPath="Value" SelectedValuePath="Key" AutomationProperties.Name="Flex shard"/>
+                                <ComboBox x:Name="ShardA" FontSize="14" DisplayMemberPath="Value" SelectedValuePath="Key" AutomationProperties.Name="{DynamicResource A11y.offense-shard}"/>
+                                <ComboBox x:Name="ShardB" Margin="0,4" FontSize="14" DisplayMemberPath="Value" SelectedValuePath="Key" AutomationProperties.Name="{DynamicResource A11y.flex-shard}"/>
                             </UniformGrid>
-                            <ComboBox x:Name="ShardC" Margin="0,4" DisplayMemberPath="Value" SelectedValuePath="Key" AutomationProperties.Name="Defense shard"/>
-                            <Button x:Name="AddPage" Content="Create rune page" Click="Act" Padding="12,0" Margin="0,4,0,0"/>
-                            <TextBlock Text="Summoner spells" Style="{StaticResource Label}" Margin="0,16,0,4"/>
+                            <ComboBox x:Name="ShardC" Margin="0,4" DisplayMemberPath="Value" SelectedValuePath="Key" AutomationProperties.Name="{DynamicResource A11y.defense-shard}"/>
+                            <Button x:Name="AddPage" Content="{DynamicResource Draft.CreateRunePage}" Click="Act" Padding="12,0" Margin="0,4,0,0"/>
+                            <TextBlock Text="{DynamicResource Draft.SummonerSpells}" Style="{StaticResource Label}" Margin="0,16,0,4"/>
                             <UniformGrid Columns="2">
-                                <ComboBox x:Name="SpellA" ItemTemplate="{DynamicResource IconChoice}" TextSearch.TextPath="Option" SelectedValuePath="Key" AutomationProperties.Name="First spell"/>
-                                <ComboBox x:Name="SpellB" Margin="0,4" ItemTemplate="{DynamicResource IconChoice}" TextSearch.TextPath="Option" SelectedValuePath="Key" AutomationProperties.Name="Second spell"/>
+                                <ComboBox x:Name="SpellA" ItemTemplate="{DynamicResource IconChoice}" TextSearch.TextPath="Option" SelectedValuePath="Key" AutomationProperties.Name="{DynamicResource A11y.first-spell}"/>
+                                <ComboBox x:Name="SpellB" Margin="0,4" ItemTemplate="{DynamicResource IconChoice}" TextSearch.TextPath="Option" SelectedValuePath="Key" AutomationProperties.Name="{DynamicResource A11y.second-spell}"/>
                             </UniformGrid>
-                            <Button x:Name="ApplySpells" Content="Apply spells" Click="Act" Padding="12,0" Margin="0,4,0,0"/>
-                            <TextBlock Text="Manual imports use your picks. Set auto builds and Flash order in Settings." Style="{DynamicResource Small}" TextWrapping="Wrap" Margin="0,12,0,0"/>
+                            <Button x:Name="ApplySpells" Content="{DynamicResource Draft.ApplySpells}" Click="Act" Padding="12,0" Margin="0,4,0,0"/>
+                            <StackPanel x:Name="SkinPanel" Visibility="Collapsed" Margin="0,16,0,0">
+                                <TextBlock Text="{DynamicResource Draft.Skins}" Style="{StaticResource Label}" Margin="0,0,0,4"/>
+                                <ComboBox x:Name="Skin" SelectionChanged="SkinChanged" AutomationProperties.Name="{DynamicResource A11y.skin}">
+                                    <ComboBox.ItemTemplate><DataTemplate>
+                                        <DockPanel>
+                                            <Border x:Name="IconBox" Width="32" Height="32" CornerRadius="4" Margin="0,0,8,0" ClipToBounds="True">
+                                                <Border.Background><ImageBrush ImageSource="{Binding Tile}" Stretch="UniformToFill"/></Border.Background>
+                                            </Border>
+                                            <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                        </DockPanel>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding Tile}" Value="{x:Null}"><Setter TargetName="IconBox" Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate></ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <TextBlock Text="{DynamicResource Draft.SkinNote}" Style="{DynamicResource Small}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <TextBlock Text="{DynamicResource Draft.ManualNote}" Style="{DynamicResource Small}" TextWrapping="Wrap" Margin="0,12,0,0"/>
                         </StackPanel>
                     </ScrollViewer>
                 </Border>

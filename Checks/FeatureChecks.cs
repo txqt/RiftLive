@@ -19,6 +19,8 @@ static class FeatureChecks
 
     public static void Run(MainWindow window, Action<string, int, int> render)
     {
+        Check(Meta.RoleLabel("<img src=\"role-jungle.svg\" alt=\"Jungle\" width=\"28\" height=\"28\" class=\"role-icon\"/>") == "Jungle" &&
+            Meta.RoleLabel("<td>Sion</td>") == "", "Explore rows keep the role shown in the header");
         Check(Meta.ModeFor(480) == "ranked" && Meta.ModeFor(710) == "ranked" && Meta.ModeFor(1750) == "arena", "Queue guides");
         var overlayMatch = Match.Parse(App.Read("demo.json"));
         Check(overlayMatch.Teams.SelectMany(t => t.Players).Any(p => p.CopyName.Contains('#')), "Player names copy the Riot ID tag");
@@ -28,7 +30,69 @@ static class FeatureChecks
         var nextAdvice = new Advice(1, "ranked", "16.24", [new Recommendation("Core", ["3089", "3020"], [], "", "", null)], [], []);
         Check(LiveTips.NextItem(nextAdvice, [3089])?.Id == "3020" && LiveTips.NextItem(nextAdvice, [3089, 3020]) == null
             && LiveTips.NextItem(null, []) == null, "Next item skips owned items");
-        var enemy = new Match("Summoner's Rift", "Classic", "10:00", [new Team("Blue team", "#75B6FF", []),
+        var evolved = new Advice(1, "aram-mayhem", "16.24", [new Recommendation("Core", ["3004", "3042"], [], "", "", null)], [], []);
+        Check(LiveTips.Owned(["3042"]).Contains("3004") && LiveTips.NextItem(evolved, [3042]) == null,
+            "Owning the evolved item hides the item it was built from");
+        Check(LiveTips.Owned(["3172"]).Contains("3006") && LiveTips.Owned(["3172"]).Contains("1001"),
+            "The owned set follows a two-step upgrade chain");
+        Check(LiveTips.Owned(["773006"]).Contains("3006") && LiveTips.Owned(["773006"]).Contains("1001"),
+            "Owned items resolve across the normal and ARAM ids of the same name");
+        var bootsAdvice = new Advice(1, "aram", "16.24", [new Recommendation("Boots", ["3047"], [], "", "", null)], [], []);
+        Check(LiveTips.NextItem(bootsAdvice, [])?.Id == "3047" && LiveTips.NextItem(bootsAdvice, [773006]) == null,
+            "Another pair of boots is not suggested once upgraded boots are owned");
+        var bootsUpgrade = new Advice(1, "aram", "16.24", [new Recommendation("Boots", ["3006"], [], "", "", null)], [], []);
+        Check(LiveTips.NextItem(bootsUpgrade, [1001])?.Id == "3006", "Upgrading the owned boots is still suggested");
+        var zhonyaAugment = Augment.Find(1318)!;
+        var zhonyaItem = LiveTips.RequiredItems(zhonyaAugment).First();
+        var zhonyaAdvice = new Advice(1, "aram-mayhem", "16.24", [new Recommendation("Core", ["3020", zhonyaItem], [], "", "", null)], [], []);
+        Check(LiveTips.NextItem(zhonyaAdvice, [])?.Id == "3020" && LiveTips.NextItem(zhonyaAdvice, [], zhonyaAugment)?.Id == zhonyaItem,
+            "The chosen augment moves its item to the front");
+        Check(LiveTips.NextItem(zhonyaAdvice, [], Augment.Find(1205))?.Id == "3020", "An augment without an item keeps the order");
+        Check(MayhemAdvice.Anvil(true, false, false, 0, 0, 0)?.Shard == "Ability Power Shard" &&
+            MayhemAdvice.Anvil(true, false, false, 0, 0, 3)?.Shard == "Magic Penetration Shard" &&
+            MayhemAdvice.Anvil(false, true, false, 0, 0, 2)?.Shard == "Lethality Shard" &&
+            MayhemAdvice.Anvil(true, true, false, 0, 0, 0)?.Shard == "Might Shard" &&
+            MayhemAdvice.Anvil(false, false, false, 0, 0, 0) == null,
+            "Stat Anvil shard follows damage type and enemy durability, and invents nothing");
+        Check(MayhemAdvice.Anvil(1, new Match(12, "ARAM Mayhem", "10:00", [], null, "500")) == null,
+            "Stat Anvil has nothing to say without an enemy team");
+        Console.WriteLine("Stat Anvil: shard scored from champion damage and enemy durability, with a reason.");
+        Check(MayhemAdvice.Elixir(true, false, false, 0, 0, 8, 1000, 3, 600, null) is { State: "BLOCKED", Elixir: "Elixir of Sorcery" } &&
+            MayhemAdvice.Elixir(true, false, false, 0, 0, 9, 400, 3, 600, null) is { State: "LATER" } &&
+            MayhemAdvice.Elixir(true, false, false, 0, 0, 9, 600, 2, 600, null) is { State: "BUY NOW" } &&
+            MayhemAdvice.Elixir(true, false, false, 0, 0, 9, 0, 0, 600, 500) is { State: "ACTIVE" },
+            "Elixir state follows level, gold, items and effect time");
+        Check(MayhemAdvice.Elixir(false, true, false, 0, 0, 9, 600, 2, 600, null).Elixir == "Elixir of Wrath" &&
+            MayhemAdvice.Elixir(true, false, false, 0, 0, 9, 600, 2, 600, null).Elixir == "Elixir of Sorcery" &&
+            MayhemAdvice.Elixir(false, false, true, 0, 0, 9, 600, 2, 600, null).Elixir == "Elixir of Iron",
+            "Elixir choice follows damage type and healing");
+        Check(!MayhemAdvice.Boots(["Mercury's Treads", "Rabadon's Deathcap", "Zhonya's Hourglass", "Manamune", "Muramana", "Rylai's Crystal Scepter"], true, false).Sell,
+            "Mercury's Treads are kept against a magic team");
+        Check(MayhemAdvice.Boots(["Berserker's Greaves", "Rabadon's Deathcap", "Zhonya's Hourglass", "Manamune", "Muramana", "Rylai's Crystal Scepter"], false, false).Sell,
+            "Ordinary boots are sold at a full build");
+        Check(!MayhemAdvice.Boots(["Berserker's Greaves"], false, false).Sell, "No boots advice before a full build");
+        Console.WriteLine("Mayhem hints: elixir state and choice; boots kept only when they counter the enemy team.");
+        var leanAp = new MayhemAdvice.Lean(true, false, false, false);
+        var leanAd = new MayhemAdvice.Lean(false, true, false, false);
+        var leanDefense = new MayhemAdvice.Lean(false, false, false, true);
+        Check(MayhemAdvice.Anvil(false, true, false, 0, 0, 0, leanAp)?.Shard == "Ability Power Shard" &&
+            MayhemAdvice.Anvil(true, false, false, 0, 0, 2, leanAp)?.Shard == "Magic Penetration Shard" &&
+            MayhemAdvice.Anvil(false, true, false, 0, 0, 2, leanAd)?.Shard == "Lethality Shard" &&
+            MayhemAdvice.Anvil(false, true, false, 3, 0, 0, leanDefense)?.Shard == "Magic Resist Shard",
+            "A chosen augment changes the Anvil shard, including penetration and defense");
+        Check(MayhemAdvice.Elixir(true, false, false, 0, 0, 9, 600, 2, 600, null, new MayhemAdvice.Lean(false, false, true, false)).Elixir == "Elixir of Iron",
+            "A healing augment prefers the Iron elixir");
+        var pickPool = new[] { new MayhemAugment(1205, "Silver", 500, 0.52, 0.1, 0.5), new MayhemAugment(1318, "Gold", 500, 0.49, 0.1, 0.2) };
+        var picks = MayhemAdvice.Pick([Augment.Find(1318)!, Augment.Find(1205)!], pickPool, true, false);
+        Check(picks.Length == 2 && picks[0].Rank == 1 && picks[0].Augment.Id == 1205 && picks[0].Line.StartsWith("1. ") &&
+            picks[0].Line.Contains("52.0") && picks[1].Rank == 2 && picks[1].Augment.Id == 1318,
+            "The offered augments are ordered with their win rate");
+        Check(MayhemAdvice.Pick([Augment.Find(1205)!], [], true, false).Length == 0, "No pick without stats");
+        Check(Overlay.Toggle(0, 5) == (5, true) && Overlay.Toggle(5, 5) == (0, false) && Overlay.Toggle(5, 7) == (7, true),
+            "Clicking a badge chooses it, clicking the chosen one clears it");
+        Check(Overlay.ChosenLine(null) == "" && Overlay.ChosenLine(Augment.Find(1205))!.Contains("ADAPt"),
+            "The chosen augment is shown in the panel");
+        var enemy = new Match(11, "Classic", "10:00", [new Team("Blue team", "#75B6FF", []),
             new Team("Red team", "#FF8291", [new Player("Enemy", "Ahri", 10, new Scores(8, 1, 4, 100), 20, null, false) { ChampionId = 103 }])],
             null, "500");
         Check(LiveTips.EnemySummary(enemy).Contains("Ahri 8/1/4"), "Enemy summary names the fed enemy");
@@ -43,6 +107,87 @@ static class FeatureChecks
         var patient = new AugmentWatch.Debounce(2, 3);
         Check(patient.Feed([first]) == null && patient.Feed([first]) is { Length: 1 }, "Debounce can wait for a repeated read");
         Console.WriteLine("Overlay: DPI-scaled game window placement, next item, enemy summary and augment debounce.");
+        var titleCache = new AugmentReader.Titles();
+        Check(!titleCache.Calibrated, "Title strips start uncalibrated: the first read scans the whole band");
+        var bandPixels = new byte[400 * 200 * 4];
+        var bandImage = BitmapSource.Create(400, 200, 96, 96, PixelFormats.Bgra32, null, bandPixels, 400 * 4);
+        Check(titleCache.Fresh(bandImage) == null, "An uncalibrated band is not read by strips");
+        titleCache.Calibrate([new AugmentReading(Augment.All[0], new Rect(50, 60, 120, 20)), new AugmentReading(Augment.All[1], new Rect(180, 62, 120, 20)),
+            new AugmentReading(Augment.All[2], new Rect(300, 60, 120, 20))], 1, 0, 400, 200);
+        Check(titleCache.Calibrated && titleCache.Count == 3, "Three card titles calibrate three strips");
+        Check(titleCache.Fresh(bandImage) != null, "The first calibrated read goes through");
+        Check(titleCache.Fresh(bandImage) == null, "An unchanged band is not OCRed twice");
+        for (int y = 60; y < 80; y++)
+            for (int x = 50; x < 170; x++)
+                bandPixels[y * 400 * 4 + x * 4] = 255;
+        var changedBand = BitmapSource.Create(400, 200, 96, 96, PixelFormats.Bgra32, null, bandPixels, 400 * 4);
+        Check(titleCache.Fresh(changedBand) != null, "A changed band is read again");
+        Console.WriteLine("Augment titles: full band read once, then only changed title strips; unchanged frames skipped.");
+        var calibrationFile = Path.Combine(Path.GetTempPath(), $"riftlive-calibration-{Guid.NewGuid():N}.json");
+        titleCache.Save(calibrationFile);
+        var reloadedTitles = new AugmentReader.Titles();
+        reloadedTitles.Load(calibrationFile);
+        Check(reloadedTitles.Use(400, 200, 3) && reloadedTitles.Fresh(bandImage) != null, "Calibration round-trips through its file");
+        Check(!reloadedTitles.Use(1280, 720), "An unknown window size falls back to a full scan");
+        Check(reloadedTitles.Calibrate([new AugmentReading(Augment.All[0], new Rect(30, 60, 100, 20)), new AugmentReading(Augment.All[1], new Rect(140, 60, 100, 20)),
+            new AugmentReading(Augment.All[2], new Rect(250, 60, 100, 20)), new AugmentReading(Augment.All[3], new Rect(330, 60, 60, 20))], 1, 0, 400, 200) &&
+            reloadedTitles.Count == 4, "A four-card offer calibrates four strips");
+        Check(reloadedTitles.Use(400, 200, 3) && reloadedTitles.Alternate(400, 200) && reloadedTitles.Count == 4,
+            "Both the three- and four-card layouts are remembered for one size");
+        File.Delete(calibrationFile);
+        Console.WriteLine("Augment calibration: layouts kept per window size, reloaded next match, unknown size falls back.");
+        var pace = new AugmentWatch.Pace();
+        Check(pace.Interval(false) == 250, "Scan pace starts at the fast interval");
+        pace.Record(100, true);
+        pace.Record(100, false);
+        Check(pace.Interval(false) == 500 && pace.Interval(true) == 250, "Slow OCR lengthens the idle interval; cards stay fast");
+        for (int i = 0; i < 20; i++) pace.Record(1000, false);
+        Check(pace.Interval(false) == 1200, "Scan pace caps the idle interval");
+        Check(pace.Summary().Contains("22 reads") && pace.Summary().Contains("1 whole-band"), "Scan pace summary counts reads and whole-band scans");
+        pace.Reset();
+        Check(pace.Interval(false) == 250 && pace.Summary().Contains("0 reads"), "Scan pace resets per match");
+        Console.WriteLine("Scan pace: interval follows measured OCR time, capped, with a per-match summary.");
+        BitmapSource CardImage(byte red, byte green, byte blue)
+        {
+            var cardPixels = new byte[100 * 100 * 4];
+            for (int y = 0; y < 100; y++)
+                for (int x = 0; x < 100; x++)
+                {
+                    bool border = x is >= 10 and < 14 or >= 86 and < 90 || y is >= 10 and < 14 or >= 86 and < 90;
+                    var (r, g, b) = border ? (red, green, blue) : ((byte)20, (byte)20, (byte)20);
+                    int i = (y * 100 + x) * 4;
+                    cardPixels[i] = b;
+                    cardPixels[i + 1] = g;
+                    cardPixels[i + 2] = r;
+                    cardPixels[i + 3] = 255;
+                }
+            return BitmapSource.Create(100, 100, 96, 96, PixelFormats.Bgra32, null, cardPixels, 100 * 4);
+        }
+        var cardRect = new Rect(10, 10, 80, 80);
+        Check(AugmentReader.FrameRarity(CardImage(150, 150, 150), cardRect) == "Silver" &&
+            AugmentReader.FrameRarity(CardImage(180, 140, 80), cardRect) == "Gold" &&
+            AugmentReader.FrameRarity(CardImage(90, 120, 160), cardRect) == null,
+            "Card frame colour tells silver and gold apart, anything else is unknown");
+        var masked = AugmentReader.Mask(CardImage(150, 150, 150), [new Rect(10, 10, 20, 20)]);
+        var maskPixels = new byte[100 * 100 * 4];
+        masked.CopyPixels(maskPixels, 100 * 4, 0);
+        int MaskAt(int x, int y) => maskPixels[(y * 100 + x) * 4];
+        Check(MaskAt(15, 15) == 0 && MaskAt(12, 50) == 150, "Masked regions are painted out, the rest is untouched");
+        Console.WriteLine("Augment capture: own overlay regions masked; card frame colour classified or left unknown.");
+        Check(Overlay.Shown(false, false) == Visibility.Hidden && Overlay.Shown(true, false) == Visibility.Visible &&
+            Overlay.Shown(false, true) == Visibility.Visible, "The overlay hides outright when it has nothing to show");
+        Console.WriteLine("Overlay idle: hidden (not transparent) with no tips and no badges.");
+        Check(!Overlay.MayShow(true, true, false, false) && Overlay.MayShow(true, true, false, true) &&
+            !Overlay.MayShow(false, true, false, true) && !Overlay.MayShow(true, false, false, true) && Overlay.MayShow(true, false, true, true),
+            "The overlay window is only shown with content");
+        var clock = new MayhemAdvice.ElixirClock();
+        clock.Update(600, 1200, "BUY NOW");
+        Check(clock.DrunkAt == null, "No drink time before the gold is spent");
+        clock.Update(610, 700, "BUY NOW");
+        Check(clock.DrunkAt == 610, "A 500 gold drop marks the elixir drunk");
+        clock.Update(800, 700, "LATER");
+        Check(clock.DrunkAt == null, "The drink time expires after three minutes");
+        Console.WriteLine("Overlay content: only shown when it has tips or badges; elixir time tracked from gold.");
         var ratingGame = new FinishedGame(1, 420, "CLASSIC", 1800, [
             new FinishedPlayer(1, 103, 100, new Totals(true, 12, 2, 8, 15000, 200, 10, 30000, 20000, 9000, 1000, 12000, 0, 500, 40, 0, 0, 0, 0, 0, 0, 0)),
             new FinishedPlayer(2, 105, 100, new Totals(true, 2, 8, 6, 9000, 100, 5, 12000, 8000, 4000, 0, 15000, 0, 0, 20, 0, 0, 0, 0, 0, 0, 0)),
@@ -54,7 +199,14 @@ static class FeatureChecks
         var rankedResult = Result.Create(ratingGame, ratingGame.Participants[0]);
         Check(rankedResult.Game.Participants.Count(p => p.Badge.StartsWith("MVP")) == 1 &&
             rankedResult.Game.Participants.Count(p => p.Badge.StartsWith("SVP")) == 1, "Match details rank MVP and SVP");
+        Check(rankedResult.Game.Participants.All(p => p.CopyName.Length > 0 && p.CopyHint.Contains(p.CopyName)),
+            "Post-game names can be copied");
         Console.WriteLine("Ratings: MVP on the winning side, SVP on the losing side, remaining players numbered.");
+        var docA = new FinishedPlayer(1, 103, 100, new Totals(true, 8, 2, 4, 12000, 110, 10, 24000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0));
+        var docB = new FinishedPlayer(2, 105, 200, new Totals(false, 4, 6, 2, 8000, 70, 10, 16000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0));
+        var docLabels = Ratings.Labels(new FinishedGame(42, 2400, "KIWI", 1500, [docA, docB]));
+        Check(Math.Abs(Ratings.Score(docA, [docA, docB]) - 39.6) < 0.001 && Math.Abs(Ratings.Score(docB, [docA, docB]) - 13.4) < 0.001 &&
+            docLabels[1] == "MVP" && docLabels[2] == "SVP", "The documented rating example matches the code");
 
         Check(Augment.All.Length >= 500 && Augment.All.All(a => a.Name != "" && a.Rarity != ""), "Augment data");
         Check(Augment.Find(1205) is { Rarity: "Silver", Vietnamese: "THÍCH ỨNG" } && Augment.Named(["ADAPt"]).Single().Color == "#C0C8D4",
@@ -69,6 +221,51 @@ static class FeatureChecks
             """);
         Check(mayhem.Length == 2 && mayhem[0].Rarity == "Prismatic" && mayhem[1].Name == "ADAPt" &&
             mayhem[1].Line.Contains("49.0% win"), "Mayhem augment picks ranked by score, thin samples dropped");
+        var augmentCache = Path.Combine(Path.GetTempPath(), $"riftlive-augments-{Guid.NewGuid():N}.json");
+        Check(MayhemAugment.Cached(augmentCache, 103) == null, "No cached Mayhem data before a prefetch");
+        MayhemAugment.Store(augmentCache, 103, mayhem);
+        Check(MayhemAugment.Cached(augmentCache, 103) is { Length: 2 } cached && cached[1].Name == mayhem[1].Name,
+            "Cached Mayhem data comes back without a request");
+        File.Delete(augmentCache);
+        string Fixture(string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
+        var opggBuild = Meta.Parse(Meta.Unescape(Fixture("opgg-build-103-aram-mayhem.html")), 103, "aram-mayhem");
+        Check(opggBuild.Id == 103 && opggBuild.Mode == "aram-mayhem" && opggBuild.Patch.Length > 0 &&
+            opggBuild.Rows.Length > 0 && opggBuild.Rows.Any(row => row.Kind == "Core" && row.Items.Length > 0),
+            "OP.GG Mayhem build fixture parses into Advice");
+        var opggPros = Meta.ParsePros(Fixture("opgg-probuilds-103.html"), 103);
+        Check(opggPros.Length > 0 && opggPros.All(row => row.Items.Length > 0) && opggPros.Any(row => row.Patch.Length > 0),
+            "OP.GG pro build fixture parses into the same Recommendation shape");
+        var arammeta = MayhemAugment.Parse(Fixture("arammeta-103.json"));
+        Check(arammeta.Length > 0 && arammeta.All(row => row.Games >= 100), "ARAMMeta fixture parses into augment stats");
+        Check(GuidePane.Catalog.Length > 0 && GuidePane.Catalog.All(entry => entry.Id.Length > 0 && entry.Name.Length > 0),
+            "The bundled guide catalog keeps its shape");
+        Console.WriteLine($"Data fixtures: OP.GG build {opggBuild.Rows.Length} rows, {opggPros.Length} pro rows, {arammeta.Length} augment rows, {GuidePane.Catalog.Length} guide entries.");
+        var lru = new Lru<string, int>(2, 100, TimeSpan.FromMinutes(10));
+        lru.Set("a", 1, 10);
+        lru.Set("b", 2, 10);
+        Check(lru.TryGet("a", out _) && lru.Count == 2, "LRU keeps an entry that was just used");
+        lru.Set("c", 3, 10);
+        Check(!lru.TryGet("b", out _) && lru.TryGet("a", out _) && lru.Count == 2, "LRU evicts the least recently used entry");
+        lru.Set("d", 4, 95);
+        Check(lru.Count == 1 && lru.TryGet("d", out _) && lru.Bytes == 95, "LRU evicts by byte budget");
+        var lruNow = DateTime.UtcNow;
+        lru.Set("e", 5, 1, lruNow);
+        lru.Sweep(lruNow.AddMinutes(11));
+        Check(lru.Count == 0, "LRU sweeps idle entries");
+        Console.WriteLine("Cache: LRU bounded by entries, bytes and idle time; champion traits use it.");
+        Check(Meta.CacheKey(103, "aram", "") != Meta.CacheKey(103, "aram-mayhem", "") &&
+            Meta.CacheKey(103, "aram-mayhem", "") != Meta.CacheKey(103, "arena", "") &&
+            Meta.CacheKey(103, "aram", "") == Meta.CacheKey(103, "aram", ""),
+            "Mode is part of the cached stats key");
+        var mine = new PlayerBuild("Mine", "Ahri", [], "", "", []);
+        var suggested = new PlayerBuild("Suggested", "Ahri", [], "", "", []);
+        Check(Loadout.PreferSaved([mine], suggested)[0] == mine && Loadout.PreferSaved([], suggested)[0] == suggested,
+            "The player's saved build comes before the suggestion");
+        Console.WriteLine("Modes: stats cached per mode; saved builds ordered before the suggestion.");
+        var palette = new ResourceDictionary { Source = new Uri("/RiftLive;component/Palette.xaml", UriKind.Relative) };
+        Check(palette["Accent.Gold"] is SolidColorBrush goldBrush && goldBrush.Color == Palette.Color("Accent.Gold") &&
+            Overlay.GradeColor("S") == goldBrush.Color, "Badge colour is the XAML token");
+        Console.WriteLine("Palette: badge and rarity colours read from Palette.xaml.");
         var pool = Enumerable.Range(1, 10).Select(i => new MayhemAugment(i, "Gold", 100, 0.5, 0.1, i / 10.0)).ToArray();
         Check(pool[9].Grade(pool) == "S" && pool[4].Grade(pool) == "B" && pool[0].Grade(pool) == "D" &&
             new MayhemAugment(99, "Gold", 1, 0, 0, 0).Grade([]) == "?", "Absolute augment grade from the champion pool");
@@ -81,6 +278,12 @@ static class FeatureChecks
         Console.WriteLine("ARAM Mayhem: augment picks ranked, low-sample augments dropped; absolute grades; stray OCR rows dropped.");
         Check(AugmentReader.Match("ADAPt")?.Name == "ADAPt" && AugmentReader.Match("THÍCH ỨNG")?.Id == 1205 && AugmentReader.Match("Master of Duality")?.Name == "Master of Duality"
             && AugmentReader.Match("qqqq zzzz") == null, "OCR augment names matched, nonsense rejected");
+        Check(AugmentReader.Match("Dematerialize")?.Name == "Dematerialize" && AugmentReader.Match("Dematerializ") == null,
+            "A close second name makes the read ambiguous unless it is exact");
+        Check(AugmentReader.Match("Master of Dua1ity")?.Name == "Master of Duality", "OCR confusions are folded for an exact alias match");
+        Check(AugmentReader.Match("Dematerializ", "Silver")?.Name == "Dematerialize" && AugmentReader.Match("Dematerializ", "Gold") == null,
+            "The card frame colour settles a close name");
+        Check(AugmentReader.Match("Start") == null && AugmentReader.Match("Stat") == null, "Short ASCII names need a near-perfect read");
         var canvas = new Grid { Width = 1280, Height = 720, Background = Brushes.Black };
         canvas.Children.Add(new TextBlock
         {
@@ -105,7 +308,7 @@ static class FeatureChecks
         var practiceFeed = Match.Parse(data.ToJsonString());
         Check(practiceFeed.Me != null && practiceFeed.Teams.Sum(t => t.Players.Length) == practicePlayers.Count - 1,
             "Practice placeholders should not drop the live match");
-        var practiceSnapshot = new Recap(practiceFeed with { MyItems = [2510, 3089, 3152, 3146, 4646, 4645, 3340] }, "", new());
+        var practiceSnapshot = new Recap(practiceFeed with { MyItems = [2510, 3089, 3152, 3146, 4646, 4645, 3340] }, new());
         Check(practiceSnapshot.Notice.Contains("Practice Tool") && practiceSnapshot.Items.Length == 7 &&
             practiceSnapshot.Items.Last().Name == "Stealth Ward", "Last observed practice inventory");
         Console.WriteLine("Practice snapshot: all seven observed item IDs resolve; no official result implied.");
@@ -229,6 +432,8 @@ static class FeatureChecks
         delayed.Refresh(default, 19).GetAwaiter().GetResult();
         Check(delayed.Games[0].Game.GameId == 19 && delayed.Games[0].Me.ChampionId == 103 &&
             delayed.Games[0].Game.Participants.Length == 2 && delayed.Games[0].LiveStats.Contains("207"), "Delayed list: missing direct post-game result");
+        Check(delayed.Games[0].Game.Participants.Single(p => p.ParticipantId == 2).Label.StartsWith("Test Player#TAG"),
+            "Match details name the participant from participant identities");
         stub.ListUnavailable = true;
         var directOnly = new History(api);
         directOnly.Refresh(default, 19).GetAwaiter().GetResult();
@@ -251,10 +456,10 @@ static class FeatureChecks
         var snapshot = (RadioButton)after.FindName("Snapshot");
         var recapView = (ScrollViewer)after.FindName("RecapView");
         stub.Unrelated = true;
-        recapView.DataContext = new Recap(game with { GameId = 18 }, "", new());
+        recapView.DataContext = new Recap(game with { GameId = 18 }, new());
         phase("WaitingForStats", api);
         Check(tab.IsChecked != true, "Unrelated snapshot must not open");
-        recapView.DataContext = new Recap(game with { GameId = 19 }, "", new());
+        recapView.DataContext = new Recap(game with { GameId = 19 }, new());
         var pending = typeof(MainWindow).GetMethod("ShowPendingSnapshot", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
         pending.Invoke(after, null);
         Check(tab.IsChecked == true && snapshot.IsChecked == true && selection.Visibility == System.Windows.Visibility.Hidden,
@@ -333,9 +538,9 @@ static class FeatureChecks
             Check(Update(change, change with { LeaguePointsDelta = 19 }).Entries.Length == 0, "Conflicting LP");
             var early = ranked with { Me = me with { Timeline = null } };
             var initial = LpHistory.Merge(folder, "test-user", [early], [change, change]);
-            Check(initial.Entries.Single().Role == "Unknown role", "Do not guess an early LP role");
+            Check(initial.Entries.Single().Role == "" && LpHistory.RoleLabel(initial.Entries.Single().Role) == "Unknown role", "Do not guess an early LP role");
             var different = ranked with { Me = me with { ChampionId = 999 } };
-            Check(LpHistory.Merge(folder, "test-user", [different], []).Entries.Single().Role == "Unknown role",
+            Check(LpHistory.Merge(folder, "test-user", [different], []).Entries.Single().Role == "",
                 "Mismatched champion must not fill a missing role");
             Update();
             var lp = LpHistory.Merge(folder, "test-user", [], []);
@@ -398,7 +603,18 @@ static class FeatureChecks
             catch (JsonException) { }
         }
         finally { Directory.Delete(folder, true); }
-        Console.WriteLine("Queue guides, Arena, verified DUO, MVP, augment names, benchmarks, settings and Classic presets passed.");
+        Lang.Apply("vi");
+        Check(Lang.T("Nav.Live") == "Trận đấu" && Lang.T("Shell.Copied", "X") == "Đã copy X", "Vietnamese strings load");
+        var english = new ResourceDictionary { Source = new Uri("/RiftLive;component/Strings.en.xaml", UriKind.Relative) };
+        var vietnamese = new ResourceDictionary { Source = new Uri("/RiftLive;component/Strings.vi.xaml", UriKind.Relative) };
+        var englishKeys = english.Keys.Cast<object>().Select(k => k.ToString()!).Order().ToArray();
+        var vietnameseKeys = vietnamese.Keys.Cast<object>().Select(k => k.ToString()!).Order().ToArray();
+        Check(englishKeys.Length > 0 && englishKeys.SequenceEqual(vietnameseKeys), "EN and VI string keys must match");
+        Check(englishKeys.All(k => english[k] is string en && en.Trim() != "" && vietnamese[k] is string vi && vi.Trim() != ""),
+            "Every string key must have text in both languages");
+        Lang.Apply("en");
+        Check(Lang.T("Nav.Live") == "Live" && Lang.T("missing.key") == "missing.key", "English strings load and missing keys fall back");
+        Console.WriteLine("Queue guides, Arena, verified DUO, MVP, augment names, benchmarks, settings, languages and Classic presets passed.");
     }
 
     sealed class RosterClient : HttpMessageHandler
@@ -438,7 +654,9 @@ static class FeatureChecks
                 "/lol-match-history/v1/products/lol/current-summoner/matches" => new { games = new { games = new[] { RankedGame(), RankedGame() } } },
                 "/lol-match-history/v1/games/17" => RankedGame(WrongParticipant ? 103 : 34),
                 "/lol-match-history/v1/games/19" => new { gameId = 19, queueId = 1750, gameDuration = 1100, gameMode = "CHERRY",
-                    participantIdentities = new[] { new { participantId = 2, player = Unrelated ? members[1] : members[0] } },
+                    participantIdentities = new[] { new { participantId = 2, player = Unrelated
+                        ? new { puuid = members[1].puuid, gameName = "Other", tagLine = "ONE" }
+                        : new { puuid = members[0].puuid, gameName = "Test Player", tagLine = "TAG" } } },
                     participants = new[] { new { participantId = 1, championId = 34, stats = new { win = false } },
                         new { participantId = 2, championId = 103, stats = new { win = true } } } },
                 "/lol-match-history/v1/game-timelines/17" => new { frames = new[] { new { events = new SupportReport.ItemEvent[] {

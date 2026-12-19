@@ -14,17 +14,29 @@ public partial class ProfilePane : UserControl
     readonly HttpClient http = new(new HttpClientHandler { AllowAutoRedirect = false })
         { Timeout = TimeSpan.FromSeconds(12), MaxResponseContentBufferSize = 4 * 1024 * 1024 };
     readonly RiotApi api;
+    string regionKey = "Profile.Server";
 
     public ProfilePane()
     {
         InitializeComponent();
+        // Re-applies code-set text when the language changes.
+        Lang.Changed += () =>
+        {
+            RegionLabel.Text = Lang.T(regionKey);
+            FileHint.Text = Lang.T("Profile.KeyStored", RiotSettings.KeyFile);
+            if (feedback != null) Feedback.Text = feedback();
+            // Rebinding re-evaluates the computed labels (rank record, queue names) in the new language.
+            if (Report.DataContext is Profile profile) Report.DataContext = profile with { Games = profile.Games.Select(g => g with { }).ToList() };
+            if (PublicReport.DataContext is Meta.PublicProfile publicProfile) PublicReport.DataContext = publicProfile with { };
+        };
         api = new RiotApi(http);
         var detected = RiotSettings.DetectPlatform();
         Platform.ItemsSource = RiotApi.Regions.Keys;
         Platform.SelectedItem = detected ?? "VN2";
-        RegionLabel.Text = detected == null ? "Server" : "Server · auto";
-        Platform.SelectionChanged += (_, _) => RegionLabel.Text = "Server";
-        FileHint.Text = $"Stored as plain text on this PC: {RiotSettings.KeyFile}";
+        regionKey = detected == null ? "Profile.Server" : "Profile.ServerAuto";
+        RegionLabel.Text = Lang.T(regionKey);
+        Platform.SelectionChanged += (_, _) => { regionKey = "Profile.Server"; RegionLabel.Text = Lang.T(regionKey); };
+        FileHint.Text = Lang.T("Profile.KeyStored", RiotSettings.KeyFile);
         IsVisibleChanged += (_, _) => { if (IsVisible && !external) LoadMine(); };
     }
 
@@ -79,6 +91,7 @@ public partial class ProfilePane : UserControl
         HidePublic();
         Show(null);
         Report.DataContext = null;
+        feedback = null;
         Feedback.Text = "";
         PlayerId.Text = riotId;
         PlayerId.Focus();
@@ -99,8 +112,8 @@ public partial class ProfilePane : UserControl
         KeyPanel.Visibility = Visibility.Collapsed;
         Secret.Clear();
         Show(null);
-        if (local == null) { Feedback.Text = "Open League Client to load your profile."; return; }
-        Feedback.Text = "Reading your League account…";
+        if (local == null) { Say("Profile.OpenClient"); return; }
+        Say("Profile.ReadingAccount");
         try
         {
             var profile = await LocalProfile.Load(local, closing.Token, LpFolder);
@@ -108,11 +121,11 @@ public partial class ProfilePane : UserControl
             Report.DataContext = profile;
             Report.ScrollToTop();
             Show(Report);
-            Feedback.Text = profile.Warning ?? "Signed in through League Client · no API key needed";
+            Say(() => profile.Warning ?? Lang.T("Profile.SignedIn"));
         }
         catch (Exception ex) when (History.Missing(ex))
         {
-            if (request == version) Feedback.Text = "Could not read your account. Sign in to League, then select My League.";
+            if (request == version) Say("Profile.CannotReadAccount");
         }
     }
 
@@ -127,7 +140,7 @@ public partial class ProfilePane : UserControl
         try { return RiotSettings.ReadKey(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            Feedback.Text = "Cannot read the local .env file. Check folder permissions.";
+            Say("Profile.EnvUnreadable");
             return null;
         }
     }
@@ -145,12 +158,12 @@ public partial class ProfilePane : UserControl
             RiotSettings.SaveKey(Secret.Password.Trim());
             Secret.Clear();
             KeyPanel.Visibility = Visibility.Collapsed;
-            Feedback.Text = "Key saved locally. Click Test key or search for a player.";
+            Say("Profile.KeySaved");
         }
-        catch (ArgumentException ex) { Feedback.Text = ex.Message; }
+        catch (ArgumentException ex) { var message = ex.Message; Say(() => message); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Feedback.Text = "Could not save the key. Check folder permissions.";
+            Say("Profile.KeySaveFailed");
         }
     }
 
@@ -168,8 +181,17 @@ public partial class ProfilePane : UserControl
     void OfferPublic()
     {
         PublicSearch.Visibility = Visibility.Visible;
-        Feedback.Text += " Search OP.GG sends the entered Riot ID and server to OP.GG.";
+        var previous = feedback?.Invoke() ?? Feedback.Text;
+        Say(() => previous + Lang.T("Profile.OfferPublic"));
     }
+
+    Func<string>? feedback;
+    void Say(Func<string> text)
+    {
+        feedback = text;
+        Feedback.Text = text();
+    }
+    void Say(string key, params object[] args) => Say(() => Lang.T(key, args));
 
     async void SearchPublic(object sender, RoutedEventArgs e)
     {
@@ -184,20 +206,20 @@ public partial class ProfilePane : UserControl
         KeyPanel.Visibility = Visibility.Collapsed;
         Secret.Clear();
         SearchBar.IsEnabled = false;
-        Feedback.Text = "Loading the public OP.GG profile…";
+        Say("Profile.LoadingPublic");
         try
         {
             var result = await Meta.LookupPublic(PlayerId.Text, (string)Platform.SelectedItem, closing.Token);
             PublicReport.DataContext = result;
             PublicReport.ScrollToTop();
             Show(PublicReport);
-            Feedback.Text = "OP.GG · Public snapshot, not live. Match details and LP changes unavailable." +
-                (result.Champions.Length == 0 ? " No champion statistics available." : "");
+            Say(() => Lang.T("Profile.PublicSnapshot") +
+                (result.Champions.Length == 0 ? Lang.T("Profile.NoChampionStats") : ""));
         }
-        catch (ArgumentException ex) { Feedback.Text = ex.Message; }
+        catch (ArgumentException ex) { var message = ex.Message; Say(() => message); }
         catch (Exception ex) when (AdviceView.Unavailable(ex))
         {
-            Feedback.Text = "Could not verify this OP.GG profile. Check the Riot ID and server or try again later.";
+            Say("Profile.PublicUnverified");
             OfferPublic();
         }
         finally { SearchBar.IsEnabled = true; }
@@ -207,13 +229,14 @@ public partial class ProfilePane : UserControl
     {
         bool checkOnly = sender == Verify;
         if (!checkOnly) PrepareLookup(PlayerId.Text);
+        feedback = null;
         Feedback.Text = "";
         var key = ReadKey();
         if (string.IsNullOrWhiteSpace(key) && !checkOnly)
         {
             // Without a Riot API key the public OP.GG snapshot is the only source: search it directly.
             KeyPanel.Visibility = Visibility.Visible;
-            Feedback.Text = "No Riot API key saved.";
+            Say("Profile.NoKey");
             OfferPublic();
             await LookupPublicAsync();
             return;
@@ -226,43 +249,45 @@ public partial class ProfilePane : UserControl
         if (string.IsNullOrWhiteSpace(key))
         {
             KeyPanel.Visibility = Visibility.Visible;
-            if (Feedback.Text.Length == 0) Feedback.Text = "No Riot API key saved.";
+            if (Feedback.Text.Length == 0) Say("Profile.NoKey");
             if (!checkOnly) OfferPublic();
             return;
         }
         SearchBar.IsEnabled = false;
         KeyPanel.Visibility = Visibility.Collapsed;
         Secret.Clear();
-        Feedback.Text = checkOnly ? "Checking Riot platform access…" : "Loading profile and recent matches…";
+        Say(() => checkOnly ? Lang.T("Profile.CheckingAccess") : Lang.T("Profile.LoadingProfile"));
         try
         {
             if (checkOnly)
             {
                 await api.CheckAccess((string)Platform.SelectedItem, key, closing.Token);
-                Feedback.Text = $"Connected to Riot status API · {Platform.SelectedItem}. Player access is checked on search.";
+                Say(() => Lang.T("Profile.Connected", Platform.SelectedItem));
                 return;
             }
             var result = await api.Lookup(PlayerId.Text, (string)Platform.SelectedItem, key, closing.Token);
             Report.DataContext = result;
             Report.ScrollToTop();
             Show(Report);
-            Feedback.Text = result.Warning ?? (result.Games.Count == 0 ? "Riot API · No games returned for this region." :
-                $"Riot API · Latest match returned: {result.Games[0].Date}");
+            Say(() => result.Warning ?? (result.Games.Count == 0 ? Lang.T("Profile.NoGames") :
+                Lang.T("Profile.LatestMatch", result.Games[0].Date)));
             if (result.Warning != null || result.Games.Count == 0) OfferPublic();
         }
-        catch (ArgumentException ex) { Feedback.Text = ex.Message; }
-        catch (OperationCanceledException) { Feedback.Text = "Request timed out. Try again."; }
-        catch (JsonException) { Feedback.Text = "Riot returned incomplete data. Try again later."; }
+        catch (ArgumentException ex) { var message = ex.Message; Say(() => message); }
+        catch (OperationCanceledException) { Say("Profile.Timeout"); }
+        catch (JsonException) { Say("Profile.Incomplete"); }
         catch (HttpRequestException ex)
         {
-            Feedback.Text = ex.StatusCode switch
+            var status = ex.StatusCode;
+            var message = ex.Message;
+            Say(() => status switch
             {
-                HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized => "Riot denied access. Check the key, its expiry and app permissions.",
-                HttpStatusCode.NotFound => "Player not found. Check the Riot ID, tag and League server.",
-                HttpStatusCode.TooManyRequests => ex.Message,
-                null => "Unable to reach Riot. Check your connection.",
-                _ => $"Riot returned HTTP {(int)ex.StatusCode}. Try again later."
-            };
+                HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized => Lang.T("Profile.Forbidden"),
+                HttpStatusCode.NotFound => Lang.T("Profile.NotFound"),
+                HttpStatusCode.TooManyRequests => Lang.T("Profile.RateLimited"),
+                null => Lang.T("Profile.Unreachable"),
+                _ => Lang.T("Profile.HttpError", (int)status!)
+            });
             if (ex.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized)
                 KeyPanel.Visibility = Visibility.Visible;
         }

@@ -32,14 +32,12 @@ public partial class DraftPane : UserControl
     public DraftPane()
     {
         InitializeComponent();
+        // Redraws the current draft; the client poll refreshes the idle messages on its own.
+        Lang.Changed += () => { FillShards(); if (session != null) ShowDraft(session); };
         Results.ItemsSource = champions;
         var shards = new[] { ShardA, ShardB, ShardC };
-        for (var i = 0; i < shards.Length; i++)
-        {
-            shards[i].ItemsSource = Loadout.Shards[i];
-            shards[i].SelectedIndex = 0;
-            shards[i].SelectionChanged += (_, _) => Buttons();
-        }
+        FillShards();
+        foreach (var shard in shards) shard.SelectionChanged += (_, _) => Buttons();
         SpellA.ItemsSource = SpellB.ItemsSource = Loadout.Spells.Select(s =>
             new { s.Key, Option = s.Value, Loadout.Spell(s.Key).Portrait }).ToArray();
         Advice.Use += SelectRecommendation;
@@ -89,7 +87,7 @@ public partial class DraftPane : UserControl
                     if (phase == "ChampSelect") ShowDraft(await client.Session(token));
                     else
                     {
-                        Idle(phase, "A match found popup will appear automatically. Champion Select opens as soon as the draft starts.");
+                        Idle(phase, Lang.T("Draft.MatchFoundHint"));
                         if (phase == "ReadyCheck" && ShowInvitation) Ready(await client.GetReady(token));
                     }
                 }
@@ -104,15 +102,15 @@ public partial class DraftPane : UserControl
                     notified = null;
                     if (LeagueClient.CorruptStorage(ex))
                     {
-                        Idle("Client unavailable", LeagueClient.StorageWarning);
+                        Idle(Lang.T("Draft.ClientUnavailable"), LeagueClient.StorageWarning);
                         return;
                     }
-                    Idle("Client unavailable", ex switch
+                    Idle(Lang.T("Draft.ClientUnavailable"), ex switch
                     {
-                        UnauthorizedAccessException => "Rift Live cannot read the client session. Use the same Windows account as League.",
-                        HttpRequestException { HttpRequestError: HttpRequestError.SecureConnectionError } => "Cannot verify the local League certificate. Use League Client directly.",
-                        HttpRequestException { StatusCode: not null } err => $"League Client returned HTTP {(int)err.StatusCode}. Retrying…",
-                        _ => "Open League Client on this PC. Rift Live will reconnect automatically. No developer key needed."
+                        UnauthorizedAccessException => Lang.T("Draft.SessionUnreadable"),
+                        HttpRequestException { HttpRequestError: HttpRequestError.SecureConnectionError } => Lang.T("Draft.CertificateFailed"),
+                        HttpRequestException { StatusCode: not null } err => Lang.T("Draft.ClientHttp", (int)err.StatusCode),
+                        _ => Lang.T("Draft.OpenClientCode")
                     });
                 }
                 finally { gate.Release(); }
@@ -140,8 +138,8 @@ public partial class DraftPane : UserControl
         Waiting.Visibility = Visibility.Visible;
         PhaseLabel.Text = phase switch
         {
-            "None" => "League Client connected", "Matchmaking" => "Searching for a match",
-            "ReadyCheck" => "Match found", "InProgress" => "Game in progress", _ => phase
+            "None" => Lang.T("Draft.Connected"), "Matchmaking" => Lang.T("Draft.SearchingMatch"),
+            "ReadyCheck" => Lang.T("Draft.MatchFound"), "InProgress" => Lang.T("Draft.GameInProgress"), "Lobby" => Lang.T("Play.PhaseInLobby"), "ChampSelect" => Lang.T("Play.PhaseChampSelect"), _ => Lang.T("Phase.Other")
         };
         Hint.Text = hint;
         TimeLeft.Text = "";
@@ -152,7 +150,7 @@ public partial class DraftPane : UserControl
         if (!ShowInvitation || !state.Pending)
         {
             ClosePopup();
-            PhaseLabel.Text = $"Match found · {state.PlayerResponse}";
+            PhaseLabel.Text = Lang.T("Draft.MatchFoundResponse", state.PlayerResponse);
             return;
         }
         if (stop.IsCancellationRequested) return;
@@ -173,11 +171,11 @@ public partial class DraftPane : UserControl
                 if (popup != window) return;
                 await api.Respond(notified ?? state, accept, stop);
                 sent = true;
-                Feedback.Text = accept ? "Match accepted." : "Match declined.";
+                Feedback.Text = accept ? Lang.T("Draft.MatchAccepted") : Lang.T("Draft.MatchDeclined");
             });
             if (popup != window) return;
             if (sent) ClosePopup();
-            else window.Message.Text = "Unable to confirm. Check League Client now.";
+            else window.Message.Text = Lang.T("Draft.ConfirmFailed");
         };
         window.Show();
     }
@@ -186,10 +184,23 @@ public partial class DraftPane : UserControl
     {
         var id = ally && p.ChampionId == 0 ? p.ChampionPickIntent : p.ChampionId;
         var entry = Loadout.Champions.GetValueOrDefault(id);
-        string role = !ally ? "Opponent" : string.IsNullOrWhiteSpace(p.AssignedPosition) ? "Unassigned" : p.AssignedPosition;
-        return new Row(id, entry?.Name ?? (id > 0 ? $"Champion {id}" : "Not selected"),
-            (ally && p.CellId == local ? "You · " : "") + role + (id > 0 && p.ChampionId == 0 ? " · hover" : ""), entry,
+        string role = !ally ? Lang.T("Draft.Opponent") : string.IsNullOrWhiteSpace(p.AssignedPosition) ? Lang.T("Draft.Unassigned") : Meta.LaneLabel(p.AssignedPosition);
+        return new Row(id, entry?.Name ?? (id > 0 ? Lang.T("Draft.ChampionId", id) : Lang.T("Draft.NotSelected")),
+            (ally && p.CellId == local ? Lang.T("Draft.YouPrefix") : "") + role + (id > 0 && p.ChampionId == 0 ? Lang.T("Draft.Hover") : ""), entry,
             id > 0 && session != null ? History?.DamageSplit(id, session.QueueId) ?? "" : "");
+    }
+
+    // Rebuilt on language change; chosen shards are kept by id.
+    void FillShards()
+    {
+        var shards = new[] { ShardA, ShardB, ShardC };
+        for (var i = 0; i < shards.Length; i++)
+        {
+            var selected = shards[i].SelectedValue;
+            shards[i].ItemsSource = Loadout.Shards[i];
+            if (selected != null) shards[i].SelectedValue = selected;
+            else shards[i].SelectedIndex = 0;
+        }
     }
 
     public void ShowDraft(DraftSession current)
@@ -207,12 +218,12 @@ public partial class DraftPane : UserControl
         if (previous?.Turn?.Type != current.Turn?.Type) Results.SelectedItem = null;
         Waiting.Visibility = Visibility.Collapsed;
         Board.Visibility = Visibility.Visible;
-        PhaseLabel.Text = current.Turn == null ? $"Champion Select · {current.Timer.Phase}" : $"Your turn to {current.Turn.Type}";
-        TimeLeft.Text = $"{Math.Ceiling(Math.Max(0, current.Timer.AdjustedTimeLeftInPhase) / 1000.0)}s";
+        PhaseLabel.Text = current.Turn == null ? Lang.T("Draft.ChampionSelectPhase", current.Timer.Phase) : Lang.T("Draft.YourTurn", Lang.T(current.Turn.Type == "ban" ? "Draft.TurnBan" : "Draft.TurnPick"));
+        TimeLeft.Text = Lang.T("Draft.TimerSeconds", Math.Ceiling(Math.Max(0, current.Timer.AdjustedTimeLeftInPhase) / 1000.0));
         ShowSpecial(current);
         Enemies.ItemsSource = current.TheirTeam.Select(p => TeamRow(p, current.LocalPlayerCellId, false)).ToArray();
         Banned.Text = string.Join(", ", current.Banned.Select(id => Loadout.Champions.GetValueOrDefault(id)?.Name ?? id.ToString()));
-        if (Banned.Text.Length == 0) Banned.Text = "None yet";
+        if (Banned.Text.Length == 0) Banned.Text = Lang.T("Draft.NoneYet");
         if (first || previous?.Me?.Spell1Id != current.Me?.Spell1Id) SpellA.SelectedValue = current.Me?.Spell1Id;
         if (first || previous?.Me?.Spell2Id != current.Me?.Spell2Id) SpellB.SelectedValue = current.Me?.Spell2Id;
         ShowBuilds();
@@ -239,19 +250,19 @@ public partial class DraftPane : UserControl
         if (!reload && buildChampion == id) return;
         buildChampion = id;
         var entry = Loadout.Champions.GetValueOrDefault(id);
-        BuildTitle.Text = entry == null ? "Saved builds" : $"{entry.Name} · import";
+        BuildTitle.Text = entry == null ? Lang.T("Draft.SavedBuilds") : Lang.T("Draft.Import", entry.Name);
         var old = (Build.SelectedItem as PlayerBuild)?.Name;
         try
         {
             var builds = entry == null ? [] : PlayerBuild.Read(GuidePane.BuildFile).Where(b => b.Champion == entry.Id).ToArray();
-            if (suggestion?.Id == id && session.Locked) builds = [suggestion.Build, ..builds];
+            if (suggestion?.Id == id && session.Locked) builds = Loadout.PreferSaved(builds, suggestion.Build);
             Build.ItemsSource = builds;
             Build.SelectedItem = builds.FirstOrDefault(b => b.Name == old) ?? builds.FirstOrDefault();
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
         {
             Build.ItemsSource = null;
-            Feedback.Text = "Could not read your saved builds.";
+            Feedback.Text = Lang.T("Draft.SavedBuildsUnreadable");
         }
         BuildChanged();
     }
@@ -267,8 +278,8 @@ public partial class DraftPane : UserControl
         }
         ItemIcons.ItemsSource = build == null ? null : Loadout.Icons(build.Items);
         RuneIcons.ItemsSource = build?.Primary is null or "" ? null : Loadout.Icons(build.Runes);
-        ItemNames.Text = build == null ? "Select a champion with a saved build" : "";
-        RuneNames.Text = build == null ? "No build selected" : build.Primary == "" ? "No recommended runes for this build" : "";
+        ItemNames.Text = build == null ? Lang.T("Draft.SelectChampionWithBuild") : "";
+        RuneNames.Text = build == null ? Lang.T("Draft.NoBuildSelected") : build.Primary == "" ? Lang.T("Draft.NoRecommendedRunes") : "";
         Buttons();
     }
 
@@ -279,15 +290,15 @@ public partial class DraftPane : UserControl
         MayhemSource.IsEnabled = !busy;
         Allies.IsEnabled = Bench.IsEnabled = Offers.IsEnabled = active;
         bool canChoose = active && session?.Subset == false && turn != null && SelectedRow != null && !session!.Banned.Contains(SelectedRow.Id);
-        Selection.Text = SelectedRow?.Title ?? "Choose a champion";
+        Selection.Text = SelectedRow?.Title ?? Lang.T("Draft.ChooseChampion");
         Pick.IsEnabled = canChoose && turn!.Type == "pick";
-        Commit.Content = turn?.Type == "ban" ? "Ban" : "Lock in";
+        Commit.Content = turn?.Type == "ban" ? Lang.T("Draft.Ban") : Lang.T("Draft.LockIn");
         Commit.IsEnabled = canChoose && (turn!.Type == "ban" || turn.ChampionId == SelectedRow!.Id);
         ActionHint.Text = turn?.Type switch
         {
-            "ban" => "Confirm a ban before the timer ends.",
-            "pick" => "Pick to hover. Lock in verifies your choice again.",
-            _ => "Waiting for your turn. Use League for special modes."
+            "ban" => Lang.T("Draft.ConfirmBan"),
+            "pick" => Lang.T("Draft.PickHint"),
+            _ => Lang.T("Draft.WaitTurn")
         };
         AutoItems.IsEnabled = AutoRunes.IsEnabled = AutoSpells.IsEnabled = !busy;
         bool canImport = active && Build.SelectedItem != null && session!.Me!.ChampionId == buildChampion && buildChampion > 0;
@@ -303,18 +314,18 @@ public partial class DraftPane : UserControl
         busy = true;
         Buttons();
         var expected = client;
-        Feedback.Text = "Checking League Client…";
+        Feedback.Text = Lang.T("Draft.CheckingClient");
         await gate.WaitAsync();
         try
         {
-            if (stop.IsCancellationRequested || expected == null || client != expected) { Feedback.Text = "Client changed. Retry in League."; return; }
+            if (stop.IsCancellationRequested || expected == null || client != expected) { Feedback.Text = Lang.T("Draft.ClientChanged"); return; }
             await action(expected);
         }
         catch (InvalidOperationException ex) { Feedback.Text = ex.Message; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or HttpRequestException or OperationCanceledException or JsonException)
         {
             Feedback.Text = LeagueClient.CorruptStorage(ex) ? LeagueClient.StorageWarning :
-                "Could not confirm the action. Check League Client before trying again.";
+                Lang.T("Draft.ActionFailed");
         }
         finally
         {
@@ -334,17 +345,17 @@ public partial class DraftPane : UserControl
             await Run(async api =>
             {
                 await api.Choose(shown, choice.Id, false, stop);
-                Feedback.Text = $"Hovering {choice.Title}. Not locked in.";
+                Feedback.Text = Lang.T("Draft.Hovering", choice.Title);
             });
             return;
         }
         var firstSpell = SpellA.SelectedValue;
         var secondSpell = SpellB.SelectedValue;
         int[] shards = sender == AddPage ? [(int)ShardA.SelectedValue, (int)ShardB.SelectedValue, (int)ShardC.SelectedValue] : [];
-        var prompt = sender == Commit ? $"{Commit.Content} {choice?.Title}? This cannot be undone." :
-            sender == AddItems ? $"Create a new League item set for {build?.Name}? Existing sets will not be replaced." :
-            sender == AddPage ? $"Create and activate a new rune page for {build?.Name}? This uses a free page slot." :
-            $"Apply {SpellA.Text} and {SpellB.Text} to this champion select?";
+        var prompt = sender == Commit ? Lang.T("Draft.CommitPrompt", Commit.Content, choice?.Title) :
+            sender == AddItems ? Lang.T("Draft.CreateItemSetPrompt", build?.Name) :
+            sender == AddPage ? Lang.T("Draft.CreateRunePagePrompt", build?.Name) :
+            Lang.T("Draft.ApplySpellsPrompt", SpellA.Text, SpellB.Text);
         if (MessageBox.Show(Window.GetWindow(this), prompt, "Rift Live", MessageBoxButton.YesNo,
             MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         await Run(async api =>
@@ -352,23 +363,23 @@ public partial class DraftPane : UserControl
             if (sender == Commit && choice != null)
             {
                 await api.Choose(shown, choice.Id, true, stop);
-                Feedback.Text = $"{choice.Title} · {(shown.Turn?.Type == "ban" ? "banned" : "locked in")}.";
+                Feedback.Text = Lang.T("Draft.ChooseResult", choice.Title, Lang.T(shown.Turn?.Type == "ban" ? "Draft.BannedResult" : "Draft.LockedResult"));
             }
             else if (sender == ApplySpells && firstSpell is int a && secondSpell is int b)
             {
                 await api.SetSpells(shown, a, b, stop);
-                Feedback.Text = "Spells applied.";
+                Feedback.Text = Lang.T("Draft.SpellsApplied");
             }
             else if (sender == AddPage && build != null)
             {
                 await api.CreatePage(shown, build, shards, stop);
-                Feedback.Text = "Rune page created.";
+                Feedback.Text = Lang.T("Draft.RunePageCreated");
             }
             else if (sender == AddItems && build != null)
             {
                 var current = await api.Refresh(shown, stop);
                 Loadout.AddItems(RiotSettings.LeagueFolder() ?? throw new IOException(), current, build);
-                Feedback.Text = "Item file added. Check the in-game shop for availability.";
+                Feedback.Text = Lang.T("Draft.ItemFileAdded");
             }
         });
     }

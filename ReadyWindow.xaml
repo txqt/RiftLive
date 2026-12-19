@@ -1,16 +1,16 @@
 <Window x:Class="RiftLive.ReadyWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Rift Live · Match found" Background="#101824" Foreground="#F2F6FD" FontFamily="{DynamicResource BodyFont}" FontSize="15"
+        Title="{DynamicResource Ready.Title}" Background="{StaticResource Tone.101824}" Foreground="{StaticResource Tone.F2F6FD}" FontFamily="{DynamicResource BodyFont}" FontSize="15"
         Width="410" SizeToContent="Height" WindowStartupLocation="CenterScreen" Topmost="True"
         ShowActivated="False" ResizeMode="NoResize">
     <Window.Resources>
         <ResourceDictionary Source="Controls.xaml"/>
     </Window.Resources>
     <StackPanel Margin="24,20,24,24">
-        <TextBlock Text="Match found" Style="{StaticResource Value}" HorizontalAlignment="Center"/>
-        <TextBlock x:Name="Message" Text="Ready to play?" Foreground="#BDD0E4" Margin="0,8,0,20" TextAlignment="Center" TextWrapping="Wrap"/>
+        <TextBlock Text="{DynamicResource Ready.MatchFound}" Style="{StaticResource Value}" HorizontalAlignment="Center"/>
+        <TextBlock x:Name="Message" Text="{DynamicResource Ready.ReadyToPlay}" Foreground="{StaticResource Tone.BDD0E4}" Margin="0,8,0,20" TextAlignment="Center" TextWrapping="Wrap"/>
         <UniformGrid x:Name="Actions" Columns="2">
-            <Button x:Name="Decline" Content="Decline" Click="Reply" Height="40" Margin="0,0,4,0"/>
-            <Button x:Name="Accept" Content="Accept" Click="Reply" Height="40" Margin="4,0,0,0" Style="{StaticResource PrimaryButton}"/>
+            <Button x:Name="Decline" Content="{DynamicResource Ready.Decline}" Click="Reply" Height="40" Margin="0,0,4,0"/>
+            <Button x:Name="Accept" Content="{DynamicResource Ready.Accept}" Click="Reply" Height="40" Margin="4,0,0,0" Style="{StaticResource PrimaryButton}"/>
         </UniformGrid>
     </StackPanel>
 </Window>

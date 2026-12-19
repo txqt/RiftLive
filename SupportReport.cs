@@ -47,29 +47,29 @@ public sealed class SupportReport(LeagueClient api)
         foreach (var e in events.Where(e => e != null && e.ParticipantId == player.ParticipantId && e.ParticipantId > 0 &&
             e.Type is "ITEM_PURCHASED" or "ITEM_TRANSFORMED" && SupportItem(e.ItemId) && e.Timestamp is >= 0 && e.Timestamp / 1000 <= game.GameDuration)
             .OrderBy(e => e.Timestamp))
-            times.TryAdd(e.ItemId, (e.Timestamp!.Value / 1000, e.Type == "ITEM_PURCHASED" ? "League purchase" : "League transformation"));
+            times.TryAdd(e.ItemId, (e.Timestamp!.Value / 1000, e.Type == "ITEM_PURCHASED" ? Lang.T("Support.Purchase") : Lang.T("Support.Transformation")));
         foreach (var (key, seconds) in observed)
             if (key.Game == game.GameId && key.Champion == player.ChampionId && seconds <= game.GameDuration)
-                times.TryAdd(key.Item, (seconds, "First seen live · not a purchase or quest time"));
-        var lines = new List<string> { $"Support items   ·   Vision {player.Stats.VisionScore}   ·   Healing {player.Stats.TotalHeal:N0}" };
+                times.TryAdd(key.Item, (seconds, Lang.T("Support.FirstSeen")));
+        var lines = new List<string> { Lang.T("Support.Header", player.Stats.VisionScore, player.Stats.TotalHeal.ToString("N0")) };
         var stats = player.Stats;
         if (stats.WardsPlaced >= 0 || stats.WardsKilled >= 0 || stats.VisionWardsBoughtInGame >= 0)
         {
             static string Count(int? n) => n is >= 0 ? n.Value.ToString() : "—";
-            lines.Add($"Wards placed {Count(stats.WardsPlaced)}   ·   Cleared {Count(stats.WardsKilled)}   ·   Control wards bought {Count(stats.VisionWardsBoughtInGame)}");
+            lines.Add(Lang.T("Support.Wards", Count(stats.WardsPlaced), Count(stats.WardsKilled), Count(stats.VisionWardsBoughtInGame)));
         }
         static string Name(int item) => item switch
         {
-            1093 => "Quest: Support",
-            1203 => "Support Quest",
-            1208 => "Support Quest Reward",
-            _ => GuidePane.Catalog.FirstOrDefault(entry => entry.Kind == "Items" && entry.Id == item.ToString())?.Name ?? $"Item {item}"
+            1093 => Lang.T("Support.QuestSupport"),
+            1203 => Lang.T("Support.SupportQuest"),
+            1208 => Lang.T("Support.SupportReward"),
+            _ => GuidePane.Catalog.FirstOrDefault(entry => entry.Kind == "Items" && entry.Id == item.ToString())?.Name ?? Lang.T("Support.ItemNumber", item)
         };
         foreach (var (item, time) in times.OrderBy(pair => pair.Value.Seconds))
             lines.Add($"{time.Seconds / 60:00}:{time.Seconds % 60:00}   {Name(item)}   ·   {time.Label}");
         foreach (int item in player.Stats.ItemIds.Where(SupportItem).Except(times.Keys))
-            lines.Add($"{Name(item)}   ·   Final inventory, time unavailable");
-        if (times.Count == 0 && !player.Stats.ItemIds.Any(SupportItem)) lines.Add("No item timestamps available for this match.");
+            lines.Add(Lang.T("Support.FinalInventory", Name(item)));
+        if (times.Count == 0 && !player.Stats.ItemIds.Any(SupportItem)) lines.Add(Lang.T("Support.NoTimestamps"));
         return string.Join("\n", lines);
     }
 }

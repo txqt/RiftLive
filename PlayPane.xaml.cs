@@ -7,16 +7,23 @@ namespace RiftLive;
 
 public partial class PlayPane : UserControl
 {
-    static readonly PlayQueue[] Examples =
+    // Offline fallback list; a property so the labels follow the language setting.
+    static PlayQueue[] Examples =>
     [
-        new(400, "Normal Draft 5v5", "kSummonersRift"), new(420, "Ranked Solo/Duo", "kSummonersRift"),
-        new(440, "Ranked Flex", "kSummonersRift"), new(480, "Swiftplay", "kSummonersRift"),
-        new(450, "ARAM", "kARAM"), new(2400, "ARAM Mayhem", "kARAM"), new(1750, "Arena", null)
+        new(400, Lang.T("Mode.NormalDraft"), "kSummonersRift"), new(420, Lang.T("Mode.SoloDuo"), "kSummonersRift"),
+        new(440, Lang.T("Mode.Flex"), "kSummonersRift"), new(480, Lang.T("Mode.Swiftplay"), "kSummonersRift"),
+        new(450, Lang.T("Mode.Aram"), "kARAM"), new(2400, Lang.T("Mode.AramMayhem"), "kARAM"), new(1750, Lang.T("Mode.Arena"), null)
     ];
     static readonly string[] GroupOrder = ["Summoner’s Rift", "ARAM", "LoL Classic", "Arena", "Co-op vs AI", "TFT", "Other"];
     record Group(string Name, PlayQueue[] Modes)
     {
-        public string CountLabel => Modes.Length == 1 ? "1 mode" : $"{Modes.Length} modes";
+        public string Label => Name switch
+        {
+            "Summoner’s Rift" => Lang.T("LobbyGroup.Rift"), "ARAM" => Lang.T("LobbyGroup.Aram"),
+            "LoL Classic" => Lang.T("LobbyGroup.Classic"), "Arena" => Lang.T("LobbyGroup.Arena"),
+            "Co-op vs AI" => Lang.T("LobbyGroup.CoOp"), "TFT" => Lang.T("LobbyGroup.Tft"), _ => Lang.T("LobbyGroup.Other")
+        };
+        public string CountLabel => Modes.Length == 1 ? Lang.T("Play.OneMode") : Lang.T("Play.ModeCount", Modes.Length);
         public string? Map => Name switch
         {
             "Summoner’s Rift" => "/RiftLive;component/Portraits/map11.png",
@@ -46,14 +53,13 @@ public partial class PlayPane : UserControl
     public PlayPane()
     {
         InitializeComponent();
-        First.ItemsSource = Second.ItemsSource = new Dictionary<string, string>
-        {
-            ["TOP"] = "Top", ["JUNGLE"] = "Jungle", ["MIDDLE"] = "Mid", ["BOTTOM"] = "Bot", ["UTILITY"] = "Support"
-        };
+        // Re-runs the labels when the language changes; it reads only fields.
+        Lang.Changed += () => { FillPositions(); if (queues.Length > 0) ShowModes(queues, true); else GroupName.Text = Lang.T("Play.NoModes"); Update(); };
+        FillPositions();
         Groups.SelectionChanged += (_, _) =>
         {
             var group = Groups.SelectedItem as Group;
-            GroupName.Text = group?.Name ?? "No modes available";
+            GroupName.Text = group?.Label ?? Lang.T("Play.NoModes");
             Modes.ItemsSource = group?.Modes;
             Modes.SelectedIndex = group == null ? -1 : 0;
         };
@@ -63,9 +69,9 @@ public partial class PlayPane : UserControl
         Reset();
     }
 
-    void ShowModes(PlayQueue[] modes)
+    void ShowModes(PlayQueue[] modes, bool force = false)
     {
-        if (queues.SequenceEqual(modes)) return;
+        if (!force && queues.SequenceEqual(modes)) return;
         var selected = (Modes.SelectedItem as PlayQueue)?.Id;
         queues = modes;
         var groups = queues.GroupBy(q => q.Group).OrderBy(g => Array.IndexOf(GroupOrder, g.Key))
@@ -136,7 +142,21 @@ public partial class PlayPane : UserControl
         finally { loading = false; Update(); }
     }
 
-    const string PollError = "Cannot verify the modes or lobby. Check League Client.";
+    static string PollError => Lang.T("Play.PollError");
+
+    // Rebuilt on language change; the chosen positions are kept by role id.
+    void FillPositions()
+    {
+        var first = First.SelectedValue;
+        var second = Second.SelectedValue;
+        First.ItemsSource = Second.ItemsSource = new Dictionary<string, string>
+        {
+            ["TOP"] = Lang.T("Play.Top"), ["JUNGLE"] = Lang.T("Play.Jungle"), ["MIDDLE"] = Lang.T("Play.Mid"),
+            ["BOTTOM"] = Lang.T("Play.Bot"), ["UTILITY"] = Lang.T("Play.Support")
+        };
+        if (first != null) First.SelectedValue = first;
+        if (second != null) Second.SelectedValue = second;
+    }
 
     void Update()
     {
@@ -146,13 +166,13 @@ public partial class PlayPane : UserControl
         var first = First.SelectedValue as string;
         var second = Second.SelectedValue as string;
         bool changed = lobby?.Positions == true && (first != lobby.LocalMember.FirstPositionPreference || second != lobby.LocalMember.SecondPositionPreference);
-        Connection.Text = client == null ? "League Client offline · Preview only" : "League Client connected";
+        Connection.Text = client == null ? Lang.T("Play.Offline") : Lang.T("Play.Connected");
         State.Text = phase switch
         {
-            "Matchmaking" => "Searching", "ReadyCheck" => "Match found", "ChampSelect" => "Champion select",
-            "InProgress" => "In game", "Lobby" => "In lobby", "None" or "" => "No lobby", _ => phase
+            "Matchmaking" => Lang.T("Play.PhaseSearching"), "ReadyCheck" => Lang.T("Play.PhaseFound"), "ChampSelect" => Lang.T("Play.PhaseChampSelect"),
+            "InProgress" => Lang.T("Play.PhaseInGame"), "Lobby" => Lang.T("Play.PhaseInLobby"), "None" or "" => Lang.T("Play.PhaseNoLobby"), _ => phase
         };
-        LobbyName.Text = lobby == null ? "Current lobby" : queues.FirstOrDefault(q => q.Id == lobby.GameConfig.QueueId)?.Label ?? $"Queue {lobby.GameConfig.QueueId}";
+        LobbyName.Text = lobby == null ? Lang.T("Play.CurrentLobby") : queues.FirstOrDefault(q => q.Id == lobby.GameConfig.QueueId)?.Label ?? Lang.T("Play.Queue", lobby.GameConfig.QueueId);
         Create.IsEnabled = enabled && phase == "None" && Modes.SelectedItem is PlayQueue { Available: true };
         Leave.IsEnabled = inLobby;
         Roles.Visibility = lobby?.Positions == true && !searching ? Visibility.Visible : Visibility.Collapsed;
@@ -164,17 +184,17 @@ public partial class PlayPane : UserControl
         Cancel.IsEnabled = enabled && searching && lobby?.LocalMember.IsLeader == true;
         Hint.Text = phase switch
         {
-            _ when client == null => "Open League Client and sign in to see available modes and create a lobby.",
-            _ when busy => "Checking League Client…",
-            not ("None" or "Lobby" or "Matchmaking") => "Lobby controls are unavailable during this phase.",
-            _ when !ready => "Updating lobby…",
-            "None" => "Choose a mode, then create a lobby. Matchmaking starts only when you select Find match.",
-            "Matchmaking" => "Waiting for a match. Check League Client for queue details.",
-            _ when changed => "Choose two different positions and apply them before searching.",
-            _ when lobby?.LocalMember.IsLeader == false => "Only the lobby leader can start matchmaking.",
-            _ when lobby?.CanSearch == true => "Ready to find a match. Leave this lobby to switch modes.",
-            _ when lobby?.GameConfig.ShowQuickPlaySlotSelection == true => "Choose champions and spells in League Client before searching.",
-            _ => "Check positions and party requirements in League Client."
+            _ when client == null => Lang.T("Play.HintOpenClient"),
+            _ when busy => Lang.T("Play.HintBusy"),
+            not ("None" or "Lobby" or "Matchmaking") => Lang.T("Play.HintUnavailable"),
+            _ when !ready => Lang.T("Play.HintUpdating"),
+            "None" => Lang.T("Play.HintChooseMode"),
+            "Matchmaking" => Lang.T("Play.HintSearching"),
+            _ when changed => Lang.T("Play.HintPositions"),
+            _ when lobby?.LocalMember.IsLeader == false => Lang.T("Play.HintLeader"),
+            _ when lobby?.CanSearch == true => Lang.T("Play.HintReady"),
+            _ when lobby?.GameConfig.ShowQuickPlaySlotSelection == true => Lang.T("Play.HintQuickPlay"),
+            _ => Lang.T("Play.HintCheck")
         };
     }
 
@@ -201,7 +221,7 @@ public partial class PlayPane : UserControl
         {
             if (version == revision)
             {
-                Feedback.Text = ex is InvalidOperationException and not ObjectDisposedException ? ex.Message : "Action not confirmed. Check League Client before retrying.";
+                Feedback.Text = ex is InvalidOperationException and not ObjectDisposedException ? ex.Message : Lang.T("Play.ActionNotConfirmed");
                 refreshAt = default;
             }
         }

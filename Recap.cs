@@ -3,12 +3,20 @@ using System.Windows.Media;
 
 namespace RiftLive;
 
-public record Recap(Match Last, string Summary, PointCollection Chart)
+public record Recap(Match Last, PointCollection Chart)
 {
+    public double Start { get; init; }
+    public double End { get; init; }
+    public double Peak { get; init; }
+    public double LastPace { get; init; }
+    // Computed, so the caption follows the language setting after a switch.
+    public string Summary => Chart.Count <= 1 ? Lang.T("Post.NoChartData") :
+        Lang.T("Post.ChartCaption", Clock(Start), Clock(End), Peak, LastPace.ToString("0.0"));
+    static string Clock(double minutes) => $"{(int)minutes:00}:{(int)(minutes * 60 + 0.000001) % 60:00}";
     public GuideEntry[] Items => Totals.Inventory(Last.MyItems);
     public string Notice => Last.Mode == "PRACTICETOOL"
-        ? "Practice Tool · Last live sample only. League may not publish an official result."
-        : "Last live sample only. Tracking can stop if the connection drops.";
+        ? Lang.T("Post.PracticeNotice")
+        : Lang.T("Post.LastSampleNotice");
 }
 
 public class MatchTracker
@@ -49,7 +57,7 @@ public class MatchTracker
     Recap Finish(Match match)
     {
         var chart = new PointCollection();
-        var caption = "Not enough personal data for a CS/min chart.";
+        var recap = new Recap(match, chart);
         if (samples.Count > 1 && samples[^1].Minute > samples[0].Minute)
         {
             var start = samples[0].Minute;
@@ -57,10 +65,9 @@ public class MatchTracker
             var peak = Math.Max(1, Math.Ceiling(samples.Max(p => p.Pace)));
             foreach (var point in samples)
                 chart.Add(new Point(840 * (point.Minute - start) / (end - start), 84 - 80 * point.Pace / peak));
-            static string Clock(double minutes) => $"{(int)minutes:00}:{(int)(minutes * 60 + 0.000001) % 60:00}";
-            caption = $"CS/min  ·  {Clock(start)} – {Clock(end)}  ·  Scale 0–{peak}  ·  Last {samples[^1].Pace:0.0}";
+            recap = recap with { Start = start, End = end, Peak = peak, LastPace = samples[^1].Pace };
         }
         samples.Clear();
-        return new Recap(match, caption, chart);
+        return recap;
     }
 }

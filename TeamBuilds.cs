@@ -18,11 +18,11 @@ public static partial class Meta
                 var shared = sample.Allies.Intersect(allies).Where(Loadout.Champions.ContainsKey).ToArray();
                 if (shared.Length == 0) continue;
                 var names = string.Join(", ", shared.Select(id => Loadout.Champions[id].Name));
-                rows.Add(sample.Build with { Stats = sample.Build.Stats + " · Played with " + names });
+                rows.Add(sample.Build with { Stats = sample.Build.Stats + Lang.T("Advice.PlayedWith", names) });
             }
             foreach (var pair in Pairs.Where(p => allies.Contains(p.Champion) && Loadout.Champions.ContainsKey(p.Champion)))
                 rows.Add(new("Master+ · " + Loadout.Champions[pair.Champion].Name, [], [], "",
-                    $"{pair.Lane} · {pair.Rate} wins · {pair.Games} games · Pair stats only", null));
+                    Lang.T("Advice.PairStats", pair.Lane, pair.Rate, pair.Games), null));
             return rows.ToArray();
         }
     }

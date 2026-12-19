@@ -5,6 +5,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using RiftLive;
 
 static class DraftChecks
@@ -161,6 +162,7 @@ static class DraftChecks
             Check(((CheckBox)draft.FindName(field)).IsChecked == false);
         var source = (Button)draft.FindName("MayhemSource");
         Check(source.Visibility == Visibility.Visible && (string)source.Content == "Prefer: Blitz.gg");
+        Check(((TextBlock)draft.FindName("TimeLeft")).Foreground is SolidColorBrush timeBrush && timeBrush.Color == Palette.Color("Accent.Teal"));
         draft.SetTiers(cards, [new(104, "", 0, 1, null, null) { Grade = "S", Provider = "Blitz.gg" }]);
         var tierSource = (TextBlock)draft.FindName("TierSource");
         Check(tierSource.Text == "Tiers: Blitz.gg");
@@ -321,6 +323,14 @@ static class DraftChecks
             Check(((Button)draft.FindName(action)).IsEnabled);
         Check(((ComboBox)draft.FindName("Build")).SelectedItem is PlayerBuild { Champion: "Anivia" });
         Console.WriteLine("Co-op 880 WPF fixture: Anivia selected, manual items, runes and spells enabled after lock.");
+        var skinSession = mock.Current = Session("pick", 103);
+        draft.ShowDraft(skinSession);
+        var carousel = api.Skins(token).GetAwaiter().GetResult();
+        Check(SkinPicks.Owned(carousel).Select(s => s.Id).SequenceEqual([103000, 103001]));
+        Check(carousel[0].TileAsset == "/lol-game-data/assets/v1/champion-tiles/103/103000.jpg");
+        api.SelectSkin(skinSession, 103001, token).GetAwaiter().GetResult();
+        Check(mock.Path.EndsWith("/my-selection") && mock.Data.GetProperty("selectedSkinId").GetInt32() == 103001);
+        Console.WriteLine("Skin carousel: only owned, enabled skins are offered; the chosen skin is applied to the client.");
         Console.WriteLine("Passed: focus once on lock; Classic prerequisite and removal guards; zero-ID ready timer; cancel trade and stale phase rejection.");
         Console.WriteLine("Ready check, standard draft, subset cards, swap contracts, loadouts, public build parser and stale-action guards passed.");
     }
@@ -328,6 +338,13 @@ static class DraftChecks
     class Fake : HttpMessageHandler
     {
         public int[] Subset = [104, 105, 34];
+        public CarouselSkin[] Skins =
+        [
+            new(103000, "Ahri", 103, false, true, new(true)),
+            new(103001, "Dynasty Ahri", 103, false, false, new(true)),
+            new(103002, "Midnight Ahri", 103, false, false, new(false)),
+            new(103003, "Disabled Ahri", 103, true, false, new(true)),
+        ];
         public DraftSession Current = Session("pick");
         public string Phase = "ReadyCheck";
         public ReadyCheck Ready = new("InProgress", "None", 12);
@@ -347,6 +364,7 @@ static class DraftChecks
                     "/lol-matchmaking/v1/ready-check" => Ready,
                     "/lol-champ-select/v1/session" => Current,
                     "/lol-lobby-team-builder/champ-select/v1/subset-champion-list" => Subset,
+                    "/lol-champ-select/v1/skin-carousel-skins" => Skins,
                     "/lol-champ-select/v1/pickable-champion-ids" or "/lol-champ-select/v1/bannable-champion-ids" => new[] { 103, 99 },
                     _ => throw new Exception("Unexpected draft read.")
                 };

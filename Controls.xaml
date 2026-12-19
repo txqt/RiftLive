@@ -2,7 +2,6 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <FontFamily x:Key="BodyFont">pack://application:,,,/RiftLive;component/Fonts/#Barlow</FontFamily>
     <FontFamily x:Key="DisplayFont">pack://application:,,,/RiftLive;component/Fonts/#Barlow Semi Condensed</FontFamily>
-    <SolidColorBrush x:Key="Mint" Color="#56E2C6"/>
     <Style x:Key="Value" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource DisplayFont}"/>
         <Setter Property="FontSize" Value="28"/>
@@ -12,16 +11,16 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Control">
-                    <Border BorderBrush="#F2F6FD" BorderThickness="2" CornerRadius="8" Margin="-2"/>
+                    <Border BorderBrush="{StaticResource Tone.F2F6FD}" BorderThickness="2" CornerRadius="8" Margin="-2"/>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
     </Style>
     <Style TargetType="Button">
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
-        <Setter Property="Background" Value="#293645"/>
-        <Setter Property="Foreground" Value="#F2F6FD"/>
-        <Setter Property="BorderBrush" Value="#24FFFFFF"/>
+        <Setter Property="Background" Value="{StaticResource Tone.293645}"/>
+        <Setter Property="Foreground" Value="{StaticResource Tone.F2F6FD}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource Tone.24FFFFFF}"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Padding" Value="16,0"/>
@@ -35,15 +34,15 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Surface" Property="BorderBrush" Value="#99FFFFFF"/>
+                            <Setter TargetName="Surface" Property="BorderBrush" Value="{StaticResource Tone.99FFFFFF}"/>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="Surface" Property="Opacity" Value="0.75"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
-                            <Setter TargetName="Surface" Property="Background" Value="#202B38"/>
-                            <Setter TargetName="Surface" Property="BorderBrush" Value="#14FFFFFF"/>
-                            <Setter TargetName="Surface" Property="TextElement.Foreground" Value="#9BAEC4"/>
+                            <Setter TargetName="Surface" Property="Background" Value="{StaticResource Tone.202B38}"/>
+                            <Setter TargetName="Surface" Property="BorderBrush" Value="{StaticResource Tone.14FFFFFF}"/>
+                            <Setter TargetName="Surface" Property="TextElement.Foreground" Value="{StaticResource Tone.9BAEC4}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -51,11 +50,11 @@
         </Setter>
     </Style>
     <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-        <Setter Property="Background" Value="{StaticResource Mint}"/>
-        <Setter Property="Foreground" Value="#09231F"/>
+        <Setter Property="Background" Value="{StaticResource Accent.Teal}"/>
+        <Setter Property="Foreground" Value="{StaticResource Tone.09231F}"/>
         <Setter Property="BorderBrush" Value="Transparent"/>
         <Style.Triggers>
-            <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#82F0D9"/></Trigger>
+            <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{StaticResource Tone.82F0D9}"/></Trigger>
         </Style.Triggers>
     </Style>
 </ResourceDictionary>

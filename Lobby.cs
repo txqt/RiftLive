@@ -51,14 +51,14 @@ public partial class LeagueClient
     {
         var lobby = await Read<Lobby>(LobbyPath, token);
         if (lobby.GameConfig is not { QueueId: > 0, IsCustom: false } || lobby.LocalMember is not { SummonerId: > 0 })
-            throw new InvalidOperationException("Manage this lobby in League Client.");
+            throw new InvalidOperationException(Lang.T("Lobby.ManageInClient"));
         return lobby;
     }
 
     public async Task CreateLobby(int queueId, CancellationToken token)
     {
         if (!(await Queues(token)).Any(q => q.Id == queueId) || await Phase(token) != "None")
-            throw new InvalidOperationException("The mode or lobby changed. Check your selection.");
+            throw new InvalidOperationException(Lang.T("Lobby.ModeChanged"));
         using var response = await http.PostAsJsonAsync(LobbyPath, new { queueId }, token);
         response.EnsureSuccessStatusCode();
     }
@@ -68,7 +68,7 @@ public partial class LeagueClient
         var current = await CurrentLobby(token);
         if (current.PartyId != shown.PartyId || current.GameConfig.QueueId != shown.GameConfig.QueueId ||
             current.LocalMember.SummonerId != shown.LocalMember.SummonerId || await Phase(token) != phase)
-            throw new InvalidOperationException("Your lobby changed. Check it and try again.");
+            throw new InvalidOperationException(Lang.T("Lobby.LobbyChanged"));
         return current;
     }
 
@@ -82,7 +82,7 @@ public partial class LeagueClient
     public async Task SetPositions(Lobby shown, string first, string second, CancellationToken token)
     {
         if (!Lobby.ValidPositions(first, second) || !shown.Positions || !(await CheckLobby(shown, "Lobby", token)).Positions)
-            throw new InvalidOperationException("Select two different positions for this lobby.");
+            throw new InvalidOperationException(Lang.T("Lobby.TwoPositions"));
         using var response = await http.PutAsJsonAsync(LobbyPath + "/members/localMember/position-preferences",
             new { firstPreference = first, secondPreference = second }, token);
         response.EnsureSuccessStatusCode();
@@ -92,7 +92,7 @@ public partial class LeagueClient
     {
         var current = await CheckLobby(shown, "Lobby", token);
         if (!shown.CanSearch || !current.CanSearch || current.Positions && current.LocalMember != shown.LocalMember)
-            throw new InvalidOperationException("Check your positions and lobby readiness in League Client.");
+            throw new InvalidOperationException(Lang.T("Lobby.CheckPositions"));
         using var response = await http.PostAsJsonAsync(SearchPath, new { }, token);
         response.EnsureSuccessStatusCode();
     }
@@ -100,7 +100,7 @@ public partial class LeagueClient
     public async Task CancelSearch(Lobby shown, CancellationToken token)
     {
         if (!shown.LocalMember.IsLeader || !(await CheckLobby(shown, "Matchmaking", token)).LocalMember.IsLeader)
-            throw new InvalidOperationException("Only the lobby leader can cancel the search.");
+            throw new InvalidOperationException(Lang.T("Lobby.LeaderOnly"));
         using var response = await http.DeleteAsync(SearchPath, token);
         response.EnsureSuccessStatusCode();
     }

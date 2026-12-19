@@ -25,6 +25,24 @@ public static partial class Meta
         ["Classic · Masteries"] = "league-classic/masteries", ["Articles"] = "articles", ["News"] = "news", ["Guides"] = "guides",
         ["New Dawn"] = "new-dawn", ["Mayhem · Update"] = "aram-mayhem-update"
     };
+    // Sidebar labels follow the language; the English section name stays the lookup key.
+    // Mastery groups come from the page in English; only the display is translated.
+    public static string MasteryGroup(string group) => group switch
+    {
+        "Offense" => Lang.T("Mastery.Offense"), "Defense" => Lang.T("Mastery.Defense"),
+        "Utility" => Lang.T("Mastery.Utility"), _ => group
+    };
+
+    public static string SectionKey(string section) => section switch
+    {
+        "Ranked · Champion stats" => "Section.ChampionStats", "Mastery stats" => "Section.Mastery",
+        "Synergies" => "Section.Synergies", "ARAM stats" => "Section.Aram", "URF stats" => "Section.Urf",
+        "Arena stats" => "Section.Arena", "Arena 3v3" => "Section.ArenaTrio", "Mayhem · Augments" => "Section.MayhemAugments",
+        "Arena · Augments" => "Section.ArenaAugments", "Classic · Items" => "Section.ClassicItems",
+        "Classic · Runes" => "Section.ClassicRunes", "Classic · Masteries" => "Section.ClassicMasteries",
+        "Articles" => "Section.Articles", "News" => "Section.News", "Guides" => "Section.Guides",
+        "New Dawn" => "Section.NewDawn", "Mayhem · Update" => "Section.MayhemUpdate", _ => section
+    };
     static async Task<string> Public(string path, CancellationToken token, int otpChampion = 0, string role = "")
     {
         var html = await Fetch("https://blitz.gg/lol/" + path, token).ConfigureAwait(false);
@@ -79,9 +97,9 @@ public static partial class Meta
         {
             var rows = Rows(table.Value).Select(Plain).Where(x => x.Contains('%')).ToArray();
             if (rows.Length == 0) continue;
-            if (topic == "Counters") results.Add(results.Count == 0 ? "Strong against  /  delta, win %, games" : "\nWeak against  /  delta, win %, games");
-            else if (topic == "Synergies") results.Add("Champion  /  win %, delta, games");
-            else results.Add("Player  /  rank, OTP score, games, pick %, win %");
+            if (topic == "Counters") results.Add(results.Count == 0 ? Lang.T("Public.StrongAgainst") : Lang.T("Public.WeakAgainst"));
+            else if (topic == "Synergies") results.Add(Lang.T("Public.ChampionHeader"));
+            else results.Add(Lang.T("Public.PlayerHeader"));
             results.AddRange(rows);
         }
         return results.ToArray();
@@ -120,6 +138,9 @@ public static partial class Meta
     }
 
     public static string SourceFor(string section) => Sections[section] is "league-classic/items" or "champions/urf" ? "OP.GG" : "Blitz.gg";
+
+    // The role cell only holds an icon, so its alt text is the only source for the Role column.
+    public static string RoleLabel(string row) => Grab(row, "alt=\"([^\"]+)\"[^>]*class=\"role-icon\"");
 
     public static async Task<ListingRow[]> Browse(string section, CancellationToken token)
     {
@@ -160,8 +181,10 @@ public static partial class Meta
                 var name = string.Join(" + ", All(row.Value, "alt=\"([^\"]+)\"").Select(m => WebUtility.HtmlDecode(m.Groups[1].Value)).Where(x => !x.Contains("Tier")));
                 if (cells.Length < 2) continue;
                 string tier = Grab(row.Value, "alt=\"([SABCD]) Tier\"");
+                var role = RoleLabel(row.Value);
                 if (path.EndsWith("trios")) cells = [cells[0], name, ..cells.Skip(1)];
-                rows.Add(new($"#{cells[0]}   {cells[1]}  {tier}", string.Join("     ", cells.Skip(2)))
+                var who = role == "" ? $"{cells[1]}" : $"{role}   {cells[1]}";
+                rows.Add(new($"#{cells[0]}   {who}  {tier}", string.Join("     ", cells.Skip(2)))
                 {
                     Champions = (path.EndsWith("synergies") ? name : cells[1]).Split(" + ").Select(n => Loadout.Champions.Values.FirstOrDefault(c =>
                         c.Name.Equals(n.Trim(), StringComparison.OrdinalIgnoreCase))).OfType<GuideEntry>().ToArray()
@@ -180,7 +203,7 @@ public static partial class Meta
                     int start = hit.Index + hit.Length;
                     int end = html.IndexOf("</p>", start, StringComparison.Ordinal);
                     var description = end > start && end - start < 2000 ? Plain(html[start..end]) : "";
-                    rows.Add(new(WebUtility.HtmlDecode(hit.Groups[3].Value), $"{group}   ·   Tier {hit.Groups[2].Value}   {description}"));
+                    rows.Add(new(WebUtility.HtmlDecode(hit.Groups[3].Value), Lang.T("Public.MasteryRow", MasteryGroup(group), hit.Groups[2].Value, description)));
                 }
             }
         }
@@ -191,9 +214,9 @@ public static partial class Meta
         }
         else
         {
-            if (path is "new-dawn" or "aram-mayhem-update") rows.Add(new(Plain(Grab(html, "<title>(.*?)</title>")), "Read in Rift Live", path));
+            if (path is "new-dawn" or "aram-mayhem-update") rows.Add(new(Plain(Grab(html, "<title>(.*?)</title>")), Lang.T("Public.ReadInApp"), path));
             foreach (Hit m in All(html, "href=\"/lol/(articles/[a-z0-9-]+)\"[^>]*>.{0,1600}?<h4 class=\"article-title [^>]*>([^<]+)</h4>"))
-                rows.Add(new(WebUtility.HtmlDecode(m.Groups[2].Value), "Read in Rift Live", m.Groups[1].Value));
+                rows.Add(new(WebUtility.HtmlDecode(m.Groups[2].Value), Lang.T("Public.ReadInApp"), m.Groups[1].Value));
         }
         return rows.Distinct().ToArray();
     }

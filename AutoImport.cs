@@ -26,14 +26,14 @@ public class AutoImport
             {
                 var build = Loadout.Suggested(data.Id, row.Items, []);
                 if (build.Items.Length >= 2)
-                    candidates.Add(build with { Name = $"Pro {row.Kind} vs {Loadout.Champions.GetValueOrDefault(row.Opponent)?.Name ?? "—"}" });
+                    candidates.Add(build with { Name = Lang.T("Import.ProName", row.Kind, Loadout.Champions.GetValueOrDefault(row.Opponent)?.Name ?? "—") });
                 if (candidates.Count == 2) break;
             }
         }
         if (strategy == 1)
         {
             var best = data with { Rows = data.Rows.OrderByDescending(r => r.Win).ToArray() };
-            candidates.Add(best.Build with { Name = "Win rate · " + normal.Name });
+            candidates.Add(best.Build with { Name = Lang.T("Import.WinRateName", normal.Name) });
         }
         candidates.Add(normal);
         return candidates.Where(b => b.Items.Length > 0).DistinctBy(b => string.Join(",", b.Items)).ToArray();
@@ -50,17 +50,17 @@ public class AutoImport
         async Task Try(string name, Func<Task> send)
         {
             if (token.IsCancellationRequested) return;
-            try { await send(); report.Add(name + " applied"); }
+            try { await send(); report.Add(Lang.T("Import.Applied", name)); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 storageFailed = true;
                 report.Add(LeagueClient.CorruptStorage(ex) ? LeagueClient.StorageWarning :
-                    name + " not confirmed · File access failed; remaining imports stopped");
+                    Lang.T("Import.NotConfirmedStorage", name));
             }
             catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or JsonException or OperationCanceledException)
-            { report.Add(name + " not confirmed"); }
+            { report.Add(Lang.T("Import.NotConfirmed", name)); }
         }
-        if (options.Items) await Try("Item file", async () =>
+        if (options.Items) await Try(Lang.T("Import.ItemFile"), async () =>
         {
             var now = await api.Refresh(shown, token);
             token.ThrowIfCancellationRequested();
@@ -68,20 +68,20 @@ public class AutoImport
                 p.Opponent > 0 && now.TheirTeam.Any(enemy => enemy.ChampionId == p.Opponent));
             var sets = Sets(data, options.Strategy, eligible);
             if (options.Strategy >= 2 && sets.FirstOrDefault()?.Name.StartsWith("Pro ") != true)
-                report.Add("No matching pro build · using recommended items");
+                report.Add(Lang.T("Import.NoMatchingPro"));
             Loadout.Install(folder ?? throw new IOException(), now, sets);
         });
         if (!storageFailed && options.Runes)
         {
-            if (data.Perks.Length != 9) report.Add("No rune recommendation");
-            else await Try("Runes", () => api.CreatePage(shown, build, data.Perks[6..], token));
+            if (data.Perks.Length != 9) report.Add(Lang.T("Import.NoRuneRecommendation"));
+            else await Try(Lang.T("Import.Runes"), () => api.CreatePage(shown, build, data.Perks[6..], token));
         }
         if (!storageFailed && options.Spells)
         {
             var pair = options.Arrange(data.Spells);
-            if (pair.Length != 2 || !pair.All(Loadout.Spells.ContainsKey)) report.Add("No spell recommendation");
-            else if (shown.Me.Spell1Id == pair[0] && shown.Me.Spell2Id == pair[1]) report.Add("Spells unchanged");
-            else await Try("Spells", () => api.SetSpells(shown, pair[0], pair[1], token));
+            if (pair.Length != 2 || !pair.All(Loadout.Spells.ContainsKey)) report.Add(Lang.T("Import.NoSpellRecommendation"));
+            else if (shown.Me.Spell1Id == pair[0] && shown.Me.Spell2Id == pair[1]) report.Add(Lang.T("Import.SpellsUnchanged"));
+            else await Try(Lang.T("Import.Spells"), () => api.SetSpells(shown, pair[0], pair[1], token));
         }
         return string.Join("  ·  ", report);
     }

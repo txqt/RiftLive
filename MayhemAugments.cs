@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO;
 using System.Net.Http;
 using System.Text.Json;
 
@@ -8,8 +9,8 @@ namespace RiftLive;
 public record MayhemAugment(int Id, string Rarity, int Games, double WinRate, double PickRate, double Score)
 {
     public Augment? Info => Augment.Find(Id);
-    public string Name => Info?.Name ?? $"Augment {Id}";
-    public string Color => Info?.Color ?? "#ABBBCE";
+    public string Name => Info?.Name ?? Lang.T("Augment.Number", Id);
+    public string Color => Info?.Color ?? Palette.Hex("Accent.Neutral");
     static string Percent(double value) => (value * 100).ToString("0.0", CultureInfo.InvariantCulture) + "%";
     // Absolute grade from this augment's place in the champion's pool, not from the current offer.
     public string Grade(IReadOnlyCollection<MayhemAugment> pool)
@@ -19,7 +20,7 @@ public record MayhemAugment(int Id, string Rarity, int Games, double WinRate, do
         return share <= 0.05 ? "S" : share <= 0.2 ? "A" : share <= 0.5 ? "B" : share <= 0.8 ? "C" : "D";
     }
 
-    public string Line => $"{Percent(WinRate)} win · {Percent(PickRate)} pick · {Games.ToString("N0", CultureInfo.InvariantCulture)} games";
+    public string Line => Lang.T("Augment.Line", Percent(WinRate), Percent(PickRate), Games.ToString("N0", CultureInfo.InvariantCulture));
 
     static readonly string[] Sources =
     [
@@ -61,5 +62,55 @@ public record MayhemAugment(int Id, string Rarity, int Games, double WinRate, do
             }
         }
         return rows.OrderByDescending(r => r.Score).ToArray();
+    }
+
+    // The overlay never goes to the network: champ select prefetches here and the match reads this file.
+    public static string CachePath => Path.Combine(Path.GetDirectoryName(Preferences.FilePath)!, "mayhem-augments.json");
+
+    record Entry(DateTimeOffset Saved, MayhemAugment[] Rows);
+
+    static readonly HashSet<int> Fetching = [];
+
+    public static MayhemAugment[]? Cached(int championId) => Cached(CachePath, championId);
+
+    public static MayhemAugment[]? Cached(string path, int championId) =>
+        Read(path).TryGetValue(championId.ToString(CultureInfo.InvariantCulture), out var entry) ? entry.Rows : null;
+
+    public static void Store(string path, int championId, MayhemAugment[] rows)
+    {
+        var cache = Read(path);
+        cache[championId.ToString(CultureInfo.InvariantCulture)] = new Entry(DateTimeOffset.UtcNow, rows);
+        File.WriteAllText(path, JsonSerializer.Serialize(cache));
+    }
+
+    // A broken or missing cache is the same as no cache: the next prefetch fills it.
+    static Dictionary<string, Entry> Read(string path)
+    {
+        try
+        {
+            return File.Exists(path)
+                ? JsonSerializer.Deserialize<Dictionary<string, Entry>>(File.ReadAllText(path)) ?? []
+                : [];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return [];
+        }
+    }
+
+    // Warms the cache during champ select so the match does not wait on the network.
+    public static async Task Prefetch(int championId, CancellationToken token)
+    {
+        const int hours = 6;
+        if (!Fetching.Add(championId)) return;
+        try
+        {
+            if (Read(CachePath).TryGetValue(championId.ToString(CultureInfo.InvariantCulture), out var entry) &&
+                DateTimeOffset.UtcNow - entry.Saved < TimeSpan.FromHours(hours)) return;
+            Store(CachePath, championId, await Load(championId, token));
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException or IOException or UnauthorizedAccessException) { }
+        finally { Fetching.Remove(championId); }
     }
 }

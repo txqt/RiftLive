@@ -31,9 +31,9 @@ public static partial class Meta
         string Rank(string label)
         {
             var section = Plain(Grab(page, $"<span>{label}</span>(.*?)</section>"));
-            if (section.StartsWith("Unranked", StringComparison.Ordinal)) return "Unranked";
+            if (section.StartsWith("Unranked", StringComparison.Ordinal)) return Lang.T("Profile.Unranked");
             var current = Grab(section, @"^((?:Iron|Bronze|Silver|Gold|Platinum|Emerald|Diamond|Master|Grandmaster|Challenger)(?: [1-4IV]+)? [\d,]+ LP(?: [\d,]+W [\d,]+L(?: Win rate \d+%)?)?)");
-            return current == "" ? "Not available" : current;
+            return current == "" ? Lang.T("Profile.NotAvailable") : current;
         }
         var champions = new List<string>();
         var start = page.IndexOf("most-played champions", StringComparison.OrdinalIgnoreCase);
@@ -45,7 +45,7 @@ public static partial class Meta
                 var name = Plain(m.Groups[1].Value);
                 var stats = Plain(m.Groups[2].Value);
                 if (ChampionNumber(name) == 0 || !Regex.IsMatch(stats, @"^[\d., ()]+[\d.]+:1 KDA [\d.]+ / [\d.]+ / [\d.]+ \d+% [\d,]+$")) continue;
-                champions.Add($"{name}   ·   CS {stats} games");
+                champions.Add(Lang.T("Public.ChampionLine", name, stats));
                 if (champions.Count == 7) break;
             }
         }
@@ -55,12 +55,12 @@ public static partial class Meta
         {
             var name = m.Groups[2].Value.Trim();
             if (ChampionNumber(name) == 0) continue;
-            mastery.Add($"{name}   ·   Mastery {m.Groups[1].Value}   ·   {m.Groups[3].Value} pts");
+            mastery.Add(Lang.T("Public.MasteryLine", name, m.Groups[1].Value, m.Groups[3].Value));
             if (mastery.Count == 7) break;
         }
         var updated = Grab(Plain(page), @"Last updated\s*:?\s*([A-Za-z0-9 ]{1,24}?)\s*(?:Summary|Style|Champions|$)");
-        return new(string.Concat(identity) + "   ·   " + platform, level == "" ? "Level unavailable" : "Level " + level,
+        return new(string.Concat(identity) + "   ·   " + platform, level == "" ? Lang.T("Profile.LevelUnavailable") : Lang.T("Profile.Level", level),
             Rank("Ranked Solo/Duo"), Rank("Ranked Flex"), champions.ToArray(), mastery.ToArray(),
-            updated == "" ? "" : "OP.GG page last updated " + updated);
+            updated == "" ? "" : Lang.T("Profile.Updated", updated));
     }
 }

@@ -66,13 +66,13 @@ public static partial class Meta
             if (cells.Length != 11 || !cells[10].Contains("/tournament/") || !cells[0].Contains("/player-stats/")) continue;
             var name = Plain(cells[0]);
             var date = Plain(cells[8]);
-            var result = Plain(cells[1]) switch { "Victory" => "WIN", "Defeat" => "LOSE", _ => "" };
+            var result = Plain(cells[1]) switch { "Victory" => Lang.T("Comp.Win"), "Defeat" => Lang.T("Comp.Lose"), _ => "" };
             var items = All(cells[6], @"alt='Item_(\d+)\s*'").Select(m => m.Groups[1].Value).Where(s => Number(s) > 0).Take(6).ToArray();
             var spells = All(cells[6], @"alt='Summoner_(\d+)\s*'").Select(m => Number(m.Groups[1].Value)).Where(Loadout.Spells.ContainsKey).Distinct().Take(2).ToArray();
             if (name == "" || result == "" || items.Length == 0 || !DateOnly.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)) continue;
             var opponent = WebUtility.HtmlDecode(Grab(cells[7], @"alt='([^']+)'"));
             var match = $"{result} · {date} · {Plain(cells[10])} · {Plain(cells[9])} · {Plain(cells[2])}";
-            games.Add(new(name, items, spells.Length == 2 ? spells : [], "", match + (opponent == "" ? "" : " · vs " + opponent), null)
+            games.Add(new(name, items, spells.Length == 2 ? spells : [], "", match + (opponent == "" ? "" : " · " + Lang.T("Advice.Versus", opponent)), null)
                 { Opponent = ChampionNumber(opponent) });
             if (games.Count == 50) break;
         }
@@ -81,7 +81,7 @@ public static partial class Meta
 
     static string OpggServer(string region)
     {
-        if (!RiotApi.Regions.ContainsKey(region)) throw new ArgumentException("Select a League server.");
+        if (!RiotApi.Regions.ContainsKey(region)) throw new ArgumentException(Lang.T("Riot.SelectServer"));
         return region switch { "KR" => "kr", "LA1" => "lan", "LA2" => "las", "OC1" => "oce", "EUN1" => "eune",
             _ => region.TrimEnd('1', '2').ToLowerInvariant() };
     }
@@ -122,7 +122,7 @@ public static partial class Meta
             var result = Grab(player, @">(Victory|Defeat)<");
             if (items.Length == 0 || result == "") continue;
             var age = Plain(Grab(player, @"Ranked Solo/Duo</span><span[^>]*>(.*?)</span>"));
-            rows.Add(new(account, items, [], "", $"{(result == "Victory" ? "WIN" : "LOSE")} · {region} · {lane} · {age} · vs {Loadout.Champions[champions[1]].Name}", null)
+            rows.Add(new(account, items, [], "", $"{(result == "Victory" ? Lang.T("Comp.Win") : Lang.T("Comp.Lose"))} · {region} · {LaneLabel(lane)} · {age} · {Lang.T("Advice.Versus", Loadout.Champions[champions[1]].Name)}", null)
                 { Position = lane, Opponent = champions[1], Region = region });
         }
         return rows.ToArray();

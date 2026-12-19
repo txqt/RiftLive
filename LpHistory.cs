@@ -9,16 +9,26 @@ namespace RiftLive;
 public record LpNotice(long GameId, string QueueType, int? LeaguePointsDelta);
 public record LpEntry(long GameId, long Played, int Queue, int Champion, string Role, int Delta)
 {
-    [JsonIgnore] public string Name => Loadout.Champions.GetValueOrDefault(Champion)?.Name ?? $"Champion {Champion}";
-    [JsonIgnore] public string Mode => Queue == 420 ? "Solo/Duo" : "Flex";
-    [JsonIgnore] public string Line => $"{DateTimeOffset.FromUnixTimeMilliseconds(Played).LocalDateTime:yyyy-MM-dd HH:mm}   ·   {Mode}   ·   {Name}   ·   {Role}   ·   {Delta:+0;-0;0} LP";
+    [JsonIgnore] public string Name => Loadout.Champions.GetValueOrDefault(Champion)?.Name ?? Lang.T("Draft.ChampionId", Champion);
+    [JsonIgnore] public string Mode => Queue == 420 ? Lang.T("Lp.SoloDuo") : Lang.T("Lp.Flex");
+    [JsonIgnore] public string Line => $"{DateTimeOffset.FromUnixTimeMilliseconds(Played).LocalDateTime:yyyy-MM-dd HH:mm}   ·   {Mode}   ·   {Name}   ·   {LpHistory.RoleLabel(Role)}   ·   {Delta:+0;-0;0} LP";
 }
 
 public record LpHistory(LpEntry[] Entries)
 {
-    public string Heading => Entries.Length == 0 ? "No verified LP changes yet" : $"LP by champion and role   ·   {Entries.Length} recorded {(Entries.Length == 1 ? "game" : "games")}";
+    public string Heading => Entries.Length == 0 ? Lang.T("Lp.NoChanges") : Lang.T("Lp.Heading", Entries.Length, Lang.T(Entries.Length == 1 ? "Lp.GameOne" : "Lp.GameMany"));
+    // Stored roles stay in English for matching; only the display is translated.
+    public static string RoleLabel(string role) => role switch
+    {
+        "Support" => Lang.T("Play.Support"),
+        "Bot" => Lang.T("Play.Bot"),
+        "Mid" => Lang.T("Play.Mid"),
+        "Top" => Lang.T("Play.Top"),
+        "Jungle" => Lang.T("Play.Jungle"),
+        _ => Lang.T("Lp.UnknownRole")
+    };
     public string Totals => string.Join("\n", Entries.GroupBy(e => (e.Mode, e.Name, e.Role)).Select(g =>
-        $"{g.Key.Mode}   ·   {g.Key.Name}   ·   {g.Key.Role}   ·   {g.Sum(e => (long)e.Delta):+0;-0;0} LP   ({g.Count()})"));
+        $"{g.Key.Mode}   ·   {g.Key.Name}   ·   {RoleLabel(g.Key.Role)}   ·   {g.Sum(e => (long)e.Delta):+0;-0;0} LP   ({g.Count()})"));
 
     static string Position(FinishedPlayer player) => player.Timeline switch
     {
@@ -27,8 +37,11 @@ public record LpHistory(LpEntry[] Entries)
         { Lane: "MIDDLE" or "MID" } => "Mid",
         { Lane: "TOP" } => "Top",
         { Lane: "JUNGLE" } => "Jungle",
-        _ => "Unknown role"
+        _ => ""
     };
+
+    // Stored roles are canonical English tags; RoleLabel translates them for display.
+    static bool KnownRole(string role) => role is "Support" or "Bot" or "Mid" or "Top" or "Jungle";
 
     public static LpHistory Merge(string folder, string puuid, Result[] games, IEnumerable<LpNotice> notices)
     {
@@ -50,7 +63,7 @@ public record LpHistory(LpEntry[] Entries)
             if (index >= 0)
             {
                 var saved = entries[index];
-                if (saved.Role == "Unknown role" && role != saved.Role &&
+                if (!KnownRole(saved.Role) && role != saved.Role &&
                     saved.Champion == r.Me.ChampionId && saved.Played == g.GameCreation)
                 {
                     entries[index] = saved with { Role = role };

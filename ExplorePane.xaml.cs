@@ -8,6 +8,8 @@ public partial class ExplorePane : UserControl
 {
     ListingRow[] rows = [];
     readonly Dictionary<string, ClassicPlan> plans = new() { ["Classic · Runes"] = new(), ["Classic · Masteries"] = new() };
+    // Sidebar entry: Tag is the English section key, Text follows the language.
+    sealed record Topic(string Tag, string Text);
     void UpdatePlan()
     {
         if (!plans.TryGetValue(Section, out var plan)) { Editor.Visibility = Visibility.Collapsed; return; }
@@ -19,9 +21,9 @@ public partial class ExplorePane : UserControl
     void Decrease(object sender, RoutedEventArgs e) => Allocate(-1);
     void Allocate(int delta)
     {
-        if (Lines.SelectedItem is not ListingRow item) { PageText.Text = "Select a row first."; return; }
+        if (Lines.SelectedItem is not ListingRow item) { PageText.Text = Lang.T("Explore.SelectRow"); return; }
         if (plans[Section].Change(item, delta)) UpdatePlan();
-        else PageText.Text = "Check the point limit, rune slots and earlier mastery rows.";
+        else PageText.Text = Lang.T("Explore.CheckPoints");
     }
     void Reset(object sender, RoutedEventArgs e) { plans[Section] = new(); UpdatePlan(); }
     void Preset(object sender, RoutedEventArgs e)
@@ -32,38 +34,55 @@ public partial class ExplorePane : UserControl
         {
             if (sender == RestorePlan)
             {
-                if (rows.Length == 0) { PageText.Text = "Wait for the current catalog."; return; }
+                if (rows.Length == 0) { PageText.Text = Lang.T("Explore.WaitCatalog"); return; }
                 plans[Section] = ClassicPlan.Load(file, rows);
                 UpdatePlan();
                 return;
             }
             if (plans[Section].Count == 0) return;
-            if (System.IO.File.Exists(file) && MessageBox.Show("Replace this saved preset?", "Rift Live",
+            if (System.IO.File.Exists(file) && MessageBox.Show(Lang.T("Explore.ReplacePreset"), "Rift Live",
                 MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
             plans[Section].Save(file);
-            Total.Text = "Saved";
+            Total.Text = Lang.T("Explore.Saved");
         }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
-        { PageText.Text = "Preset unavailable or incompatible with the current catalog. Your plan is unchanged."; }
+        { PageText.Text = Lang.T("Explore.PresetUnavailable"); }
     }
 
     void Copy(object sender, RoutedEventArgs e)
     {
         if (plans[Section].Count == 0) return;
-        try { Clipboard.SetText(Section + "\n" + plans[Section].Summary); Total.Text = "Copied"; }
-        catch (System.Runtime.InteropServices.COMException) { Total.Text = "Copy failed"; }
+        try { Clipboard.SetText(Section + "\n" + plans[Section].Summary); Total.Text = Lang.T("Explore.Copied"); }
+        catch (System.Runtime.InteropServices.COMException) { Total.Text = Lang.T("Explore.CopyFailed"); }
     }
     CancellationTokenSource? current;
-    string Section => (string)Sections.SelectedItem;
+    string Section => Sections.SelectedValue as string ?? "";
+    string SectionLabel => Sections.SelectedItem is Topic topic ? topic.Text : Section;
     public ExplorePane()
     {
         InitializeComponent();
-        Sections.ItemsSource = Meta.Sections.Keys;
+        Lang.Changed += () => { FillSections(); Filter(); };
+        Sections.SelectedValuePath = "Tag";
+        FillSections();
         Sections.SelectedIndex = 0;
-        Sections.SelectionChanged += (_, _) => Load();
+        Sections.SelectionChanged += (_, _) => { if (!filling) Load(); };
         Search.TextChanged += (_, _) => Filter();
         Lines.SelectionChanged += (_, _) => Read.Visibility = Lines.SelectedItem is ListingRow { Article: not null } ? Visibility.Visible : Visibility.Collapsed;
         IsVisibleChanged += (_, _) => { if (IsVisible) Load(); else current?.Cancel(); };
+    }
+
+    // Rebuilt on language change; the selected section is kept by its English key.
+    bool filling;
+    void FillSections()
+    {
+        var selected = Section;
+        filling = true;
+        try
+        {
+            Sections.ItemsSource = Meta.Sections.Keys.Select(name => new Topic(name, Lang.T(Meta.SectionKey(name)))).ToArray();
+            if (selected != "") Sections.SelectedValue = selected;
+        }
+        finally { filling = false; }
     }
 
     async void Load()
@@ -71,13 +90,14 @@ public partial class ExplorePane : UserControl
         CloseReader();
         current?.Cancel();
         current?.Dispose();
+        if (Section == "") return;
         var pending = current = new();
         rows = [];
         UpdatePlan();
         Lines.ItemsSource = null;
         Search.Clear();
         Columns.Text = "";
-        Summary.Text = $"Loading {Meta.SourceFor(Section)}…";
+        Summary.Text = Lang.T("Explore.LoadingSource", Meta.SourceFor(Section));
         try
         {
             var data = await Meta.Browse(Section, pending.Token);
@@ -92,7 +112,7 @@ public partial class ExplorePane : UserControl
         }
         catch (Exception ex) when (AdviceView.Unavailable(ex))
         {
-            if (current == pending) Summary.Text = "Source unavailable. Choose another topic or open the source.";
+            if (current == pending) Summary.Text = Lang.T("Explore.SourceUnavailable");
         }
     }
 
@@ -101,7 +121,7 @@ public partial class ExplorePane : UserControl
         var text = Search.Text.Trim();
         var found = rows.Where(x => (x.Name + " " + x.Detail).Contains(text, StringComparison.OrdinalIgnoreCase)).ToArray();
         Lines.ItemsSource = found;
-        Summary.Text = $"{Section}   /   {Meta.SourceFor(Section)}   ·   " + (rows.Length == 0 ? "No results from this source" : $"{found.Length} of {rows.Length} shown · Type to filter");
+        Summary.Text = Lang.T("Explore.Summary", SectionLabel, Meta.SourceFor(Section)) + (rows.Length == 0 ? Lang.T("Explore.NoResults") : Lang.T("Explore.SummaryCount", found.Length, rows.Length));
     }
 
     void ReadArticle(object sender, KeyEventArgs e) { if (e.Key == Key.Enter) OpenArticle(sender, e); }
@@ -147,7 +167,7 @@ public partial class ExplorePane : UserControl
             FontWeight = size > 16 ? FontWeights.SemiBold : FontWeights.Normal,
             LineHeight = size + 9, Margin = new Thickness(4, 4, 4, 8)
         };
-        ArticleBody.Children.Add(Paragraph("Loading article…"));
+        ArticleBody.Children.Add(Paragraph(Lang.T("Explore.LoadingArticle")));
         try
         {
             var article = await Meta.ReadArticle(path, pending.Token);
@@ -178,7 +198,7 @@ public partial class ExplorePane : UserControl
         {
             if (current != pending || pending.IsCancellationRequested) return;
             ArticleBody.Children.Clear();
-            ArticleBody.Children.Add(Paragraph("Article unavailable. Open the original or try again later."));
+            ArticleBody.Children.Add(Paragraph(Lang.T("Explore.ArticleUnavailable")));
         }
     }
 
@@ -188,6 +208,6 @@ public partial class ExplorePane : UserControl
         var url = path switch { "league-classic/items" => "https://op.gg/lol/classic/items",
             "champions/urf" => "https://op.gg/lol/modes/urf", _ => "https://blitz.gg/lol/" + path };
         try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
-        catch (System.ComponentModel.Win32Exception) { Summary.Text = "Could not open your browser."; }
+        catch (System.ComponentModel.Win32Exception) { Summary.Text = Lang.T("Explore.BrowserFailed"); }
     }
 }
