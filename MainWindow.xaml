@@ -382,7 +382,7 @@
                                Cursor="Hand" MouseLeftButtonUp="CopyName" ToolTip="{Binding CopyHint}"/>
                     <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" Foreground="{StaticResource Tone.BDD0E4}"/>
                     <Border HorizontalAlignment="Left" Margin="0,4,0,0" CornerRadius="4" Padding="6,1" BorderThickness="1"
-                            Background="{Binding BadgeBackground}" BorderBrush="{Binding BadgeColor}">
+                            Background="{Binding BadgeBackground}" BorderBrush="{Binding BadgeColor}" ToolTip="{Binding RatingHint}">
                         <Border.Style>
                             <Style TargetType="Border">
                                 <Style.Triggers>
@@ -573,6 +573,9 @@
                             </DataTemplate></ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </StackPanel>
+                    <TextBlock Text="{DynamicResource Post.ScoreNote}" Foreground="{StaticResource Tone.BDD0E4}" TextWrapping="Wrap"
+                               ToolTip="{DynamicResource Post.ScoreTip}" Margin="0,0,0,8"
+                               Visibility="{Binding IsChecked, ElementName=StatsTab, Converter={StaticResource VisibleIf}}"/>
                     <ItemsControl ItemsSource="{Binding Game.Participants}" Visibility="{Binding IsChecked, ElementName=StatsTab, Converter={StaticResource VisibleIf}}">
                         <ItemsControl.ItemTemplate><DataTemplate>
                             <Border Style="{DynamicResource Card}" Padding="12" Margin="0,0,0,8">

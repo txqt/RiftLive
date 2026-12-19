@@ -201,6 +201,8 @@ static class FeatureChecks
             rankedResult.Game.Participants.Count(p => p.Badge.StartsWith("SVP")) == 1, "Match details rank MVP and SVP");
         Check(rankedResult.Game.Participants.All(p => p.CopyName.Length > 0 && p.CopyHint.Contains(p.CopyName)),
             "Post-game names can be copied");
+        Check(rankedResult.Game.Participants.All(p => p.RatingHint.Length > 0 && p.RatingHint.Contains("Damage")),
+            "Every rated player explains the score");
         Console.WriteLine("Ratings: MVP on the winning side, SVP on the losing side, remaining players numbered.");
         var docA = new FinishedPlayer(1, 103, 100, new Totals(true, 8, 2, 4, 12000, 110, 10, 24000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0));
         var docB = new FinishedPlayer(2, 105, 200, new Totals(false, 4, 6, 2, 8000, 70, 10, 16000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0));
@@ -237,6 +239,14 @@ static class FeatureChecks
             "OP.GG pro build fixture parses into the same Recommendation shape");
         var arammeta = MayhemAugment.Parse(Fixture("arammeta-103.json"));
         Check(arammeta.Length > 0 && arammeta.All(row => row.Games >= 100), "ARAMMeta fixture parses into augment stats");
+        var aramkit = MayhemAugment.ParseAramkit(Fixture("aramkit-103-champion-details.json"));
+        Check(aramkit.Length > 50 && aramkit.All(row => row.Games >= 100 && row.WinRate is > 0 and < 1),
+            "ARAMKit fixture parses into augment stats");
+        var merged = MayhemAugment.Merge(
+            [new MayhemAugment(1, "Gold", 100, 0.55, 0.1, 0.9), new MayhemAugment(2, "Silver", 100, 0.52, 0.1, 0.5)],
+            [new MayhemAugment(3, "Gold", 100, 0.53, 0.1, -1), new MayhemAugment(1, "Gold", 100, 0.6, 0.1, 0), new MayhemAugment(4, "Silver", 100, 0.51, 0.1, -2)]);
+        Check(merged.Length == 4 && merged[0].Id == 1 && merged.Select(row => row.Id).Distinct().Count() == 4,
+            "Two augment sources merge without duplicates, best standing first");
         Check(GuidePane.Catalog.Length > 0 && GuidePane.Catalog.All(entry => entry.Id.Length > 0 && entry.Name.Length > 0),
             "The bundled guide catalog keeps its shape");
         Console.WriteLine($"Data fixtures: OP.GG build {opggBuild.Rows.Length} rows, {opggPros.Length} pro rows, {arammeta.Length} augment rows, {GuidePane.Catalog.Length} guide entries.");

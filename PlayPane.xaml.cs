@@ -49,6 +49,10 @@ public partial class PlayPane : UserControl
     DateTime refreshAt;
     bool ready, loading, busy;
     int revision;
+    // Rebuilt only when the party changes, so the buttons do not flicker on every poll.
+    string membersKey = "";
+
+    record MemberRow(long SummonerId, string Name, Visibility Manage);
 
     public PlayPane()
     {
@@ -88,6 +92,7 @@ public partial class PlayPane : UserControl
         phase = "";
         ready = false;
         lobby = null;
+        membersKey = "";
         Feedback.Text = "";
         ShowModes(Examples);
         Update();
@@ -182,6 +187,16 @@ public partial class PlayPane : UserControl
         Find.IsEnabled = inLobby && lobby!.CanSearch && !changed;
         Cancel.Visibility = searching ? Visibility.Visible : Visibility.Collapsed;
         Cancel.IsEnabled = enabled && searching && lobby?.LocalMember.IsLeader == true;
+        MemberSection.Visibility = inLobby ? Visibility.Visible : Visibility.Collapsed;
+        Invite.IsEnabled = InviteName.IsEnabled = inLobby && lobby?.IsLeader == true;
+        var key = lobby == null ? "" : $"{lobby.PartyId}|{lobby.IsLeader}|{string.Join(",", lobby.Members.Select(m => $"{m.SummonerId}:{m.Name}:{m.IsLeader}"))}";
+        if (key != membersKey)
+        {
+            membersKey = key;
+            MemberList.ItemsSource = lobby?.Members.Select(member => new MemberRow(member.SummonerId,
+                (member.IsLeader ? "★  " : "") + member.Name,
+                lobby.IsLeader && member.SummonerId != lobby.LocalMember.SummonerId ? Visibility.Visible : Visibility.Collapsed)).ToArray();
+        }
         Hint.Text = phase switch
         {
             _ when client == null => Lang.T("Play.HintOpenClient"),
@@ -213,6 +228,7 @@ public partial class PlayPane : UserControl
                 if (sender == Leave) await api.LeaveLobby(shown, stop);
                 else if (sender == Find) await api.FindMatch(shown, stop);
                 else if (sender == Cancel) await api.CancelSearch(shown, stop);
+                else if (sender == Invite) { await api.Invite(shown, InviteName.Text, stop); InviteName.Text = ""; }
                 else if (sender == Apply && First.SelectedValue is string first && Second.SelectedValue is string second)
                     await api.SetPositions(shown, first, second, stop);
             }
@@ -226,5 +242,31 @@ public partial class PlayPane : UserControl
             }
         }
         finally { busy = ready = false; Update(); }
+    }
+
+    async void KickMember(object sender, RoutedEventArgs e) => await Manage(sender, (api, shown, member) => api.Kick(shown, member.SummonerId, stop));
+
+    async void MakeLeader(object sender, RoutedEventArgs e) => await Manage(sender, (api, shown, member) => api.Promote(shown, member.SummonerId, stop));
+
+    async Task Manage(object sender, Func<LeagueClient, Lobby, MemberRow, Task> action)
+    {
+        if (busy || sender is not FrameworkElement { Tag: MemberRow member } || lobby is not { } shown ||
+            client is not { } api || stop.IsCancellationRequested) return;
+        var version = ++revision;
+        busy = true;
+        Feedback.Text = "";
+        Update();
+        try { await action(api, shown, member); }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or OperationCanceledException or InvalidOperationException)
+        {
+            if (version == revision)
+                Feedback.Text = ex is InvalidOperationException and not ObjectDisposedException ? ex.Message : Lang.T("Play.ActionNotConfirmed");
+        }
+        finally
+        {
+            if (version == revision) { lobby = null; membersKey = ""; }
+            busy = false;
+            Update();
+        }
     }
 }

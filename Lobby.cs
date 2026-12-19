@@ -30,8 +30,14 @@ public record PlayQueue(int Id, string? Name, string? GameSelectModeGroup, bool 
 
 public record LobbyConfig(int QueueId, bool ShowPositionSelector, bool ShowQuickPlaySlotSelection, bool IsCustom);
 public record LobbyMember(long SummonerId, bool IsLeader, string? FirstPositionPreference, string? SecondPositionPreference);
+public record LobbyPlayer(long SummonerId, string? SummonerName, bool IsLeader, int SummonerIconId = 0, bool IsBot = false, int TeamId = 0)
+{
+    public string Name => string.IsNullOrWhiteSpace(SummonerName) ? $"#{SummonerId}" : SummonerName;
+}
 public record Lobby(string? PartyId, LobbyConfig GameConfig, LobbyMember LocalMember, bool CanStartActivity)
 {
+    public LobbyPlayer[] Members { get; init; } = [];
+    public bool IsLeader => LocalMember.IsLeader;
     public bool Positions => GameConfig.ShowPositionSelector && !GameConfig.ShowQuickPlaySlotSelection;
     public bool CanSearch => LocalMember.IsLeader && CanStartActivity;
     public static bool ValidPositions(string? first, string? second) => first != second && IsRole(first) && IsRole(second);
@@ -87,6 +93,35 @@ public partial class LeagueClient
             new { firstPreference = first, secondPreference = second }, token);
         response.EnsureSuccessStatusCode();
     }
+
+    // Invite by Riot ID: the client resolves the name itself, RiftLive never talks to a Riot web API.
+    public async Task Invite(Lobby shown, string name, CancellationToken token)
+    {
+        if (string.IsNullOrWhiteSpace(name)) throw new InvalidOperationException(Lang.T("Lobby.NoPlayer"));
+        if (!(await CheckLobby(shown, "Lobby", token)).IsLeader) throw new InvalidOperationException(Lang.T("Lobby.LeaderOnly"));
+        using var lookup = await http.PostAsJsonAsync("lol-summoner/v2/summoners/names", new[] { name.Trim() }, token);
+        lookup.EnsureSuccessStatusCode();
+        var found = await lookup.Content.ReadFromJsonAsync<SummonerName[]>(token);
+        if (found is not [{ SummonerId: > 0 } player]) throw new InvalidOperationException(Lang.T("Lobby.NoPlayer"));
+        using var response = await http.PostAsJsonAsync(LobbyPath + "/invitations",
+            new[] { new { toSummonerId = player.SummonerId, toSummonerName = player.DisplayName ?? name.Trim(), invitationType = "lobby" } }, token);
+        response.EnsureSuccessStatusCode();
+    }
+
+    public Task Kick(Lobby shown, long summonerId, CancellationToken token) => Manage(shown, summonerId, "kick", token);
+
+    public Task Promote(Lobby shown, long summonerId, CancellationToken token) => Manage(shown, summonerId, "promote", token);
+
+    async Task Manage(Lobby shown, long summonerId, string action, CancellationToken token)
+    {
+        var current = await CheckLobby(shown, "Lobby", token);
+        if (!current.IsLeader || current.LocalMember.SummonerId == summonerId)
+            throw new InvalidOperationException(Lang.T("Lobby.LeaderOnly"));
+        using var response = await http.PostAsJsonAsync($"{LobbyPath}/members/{summonerId}/{action}", new { }, token);
+        response.EnsureSuccessStatusCode();
+    }
+
+    record SummonerName(long SummonerId, string? DisplayName);
 
     public async Task FindMatch(Lobby shown, CancellationToken token)
     {

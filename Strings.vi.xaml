@@ -100,7 +100,8 @@
     <sys:String x:Key="Post.CardSettings">Cài đặt thẻ</sys:String>
     <sys:String x:Key="Post.SourceNote">League Client · Lịch sử trận · Điểm do Rift Live tính</sys:String>
     <sys:String x:Key="Post.ScoreNote">League Client · Điểm của Rift Live là ước tính cục bộ</sys:String>
-    <sys:String x:Key="Post.ScoreTip">Sát thương 35 · Tham gia hạ gục 30 · Sinh tồn 20 · Tầm nhìn 10 · Hồi máu 5. Xếp hạng giữa các người chơi trong trận.</sys:String>
+    <sys:String x:Key="Post.ScoreTip">Sát thương 35 · Tham gia hạ gục 30 · Sinh tồn 20 · Tầm nhìn 10 · Hồi máu 5. Xếp hạng giữa các người chơi trong trận. Rê chuột lên huy hiệu để xem từng phần.</sys:String>
+    <sys:String x:Key="Post.ScoreBreakdown">Sát thương {0:0.0} · Tham gia {1:0.0} · Sinh tồn {2:0.0} · Tầm nhìn {3:0.0} · Hồi máu {4:0.0}</sys:String>
     <sys:String x:Key="Post.CardStats">Chỉ số chi tiết</sys:String>
     <sys:String x:Key="Post.CardItems">Trang bị</sys:String>
     <sys:String x:Key="Post.CardAugments">Lõi</sys:String>
@@ -748,4 +749,9 @@ Yếu hơn  /  chênh lệch, % thắng, số trận</sys:String>
     <sys:String x:Key="Mayhem.Chosen">Đã chọn: {0} · bấm lại badge để bỏ</sys:String>
     <sys:String x:Key="Mayhem.PickLine">{0}. {1} · {2} · {3}% thắng{4}</sys:String>
     <sys:String x:Key="Mayhem.Fit"> · hợp với bộ kỹ năng</sys:String>
+    <sys:String x:Key="Play.Members">Người chơi</sys:String>
+    <sys:String x:Key="Play.Kick">Đuổi</sys:String>
+    <sys:String x:Key="Play.MakeLeader">Chuyển chủ phòng</sys:String>
+    <sys:String x:Key="Play.InviteHint">Riot ID để mời (Tên#TAG)</sys:String>
+    <sys:String x:Key="Lobby.NoPlayer">Không tìm thấy người chơi với Riot ID đó</sys:String>
 </ResourceDictionary>

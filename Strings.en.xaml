@@ -100,7 +100,8 @@
     <sys:String x:Key="Post.CardSettings">Card settings</sys:String>
     <sys:String x:Key="Post.SourceNote">League Client · Match history · Scores by Rift Live</sys:String>
     <sys:String x:Key="Post.ScoreNote">League Client · Rift Live scores are local estimates</sys:String>
-    <sys:String x:Key="Post.ScoreTip">Damage 35 · Kill participation 30 · Survival 20 · Vision 10 · Healing 5. Ranked among players in this match.</sys:String>
+    <sys:String x:Key="Post.ScoreTip">Damage 35 · Kill participation 30 · Survival 20 · Vision 10 · Healing 5. Ranked among players in this match. Hover a player's badge for the breakdown.</sys:String>
+    <sys:String x:Key="Post.ScoreBreakdown">Damage {0:0.0} · Participation {1:0.0} · Survival {2:0.0} · Vision {3:0.0} · Healing {4:0.0}</sys:String>
     <sys:String x:Key="Post.CardStats">Detailed stats</sys:String>
     <sys:String x:Key="Post.CardItems">Items</sys:String>
     <sys:String x:Key="Post.CardAugments">Augments</sys:String>
@@ -748,4 +749,9 @@ Weak against  /  delta, win %, games</sys:String>
     <sys:String x:Key="Mayhem.Chosen">Chosen: {0} · click the badge again to clear</sys:String>
     <sys:String x:Key="Mayhem.PickLine">{0}. {1} · {2} · {3}% win{4}</sys:String>
     <sys:String x:Key="Mayhem.Fit"> · fits your kit</sys:String>
+    <sys:String x:Key="Play.Members">Players</sys:String>
+    <sys:String x:Key="Play.Kick">Kick</sys:String>
+    <sys:String x:Key="Play.MakeLeader">Make leader</sys:String>
+    <sys:String x:Key="Play.InviteHint">Riot ID to invite (Name#TAG)</sys:String>
+    <sys:String x:Key="Lobby.NoPlayer">No player with that Riot ID</sys:String>
 </ResourceDictionary>

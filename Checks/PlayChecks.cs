@@ -79,6 +79,20 @@ static class PlayChecks
         Check(mock.Writes.Count == 5);
         pane.Poll(null, "", default).GetAwaiter().GetResult();
         Check(!Button("Create").IsEnabled && !Button("Leave").IsEnabled);
+        var withMembers = JsonSerializer.Deserialize<Lobby>("""
+            {"partyId":"p","gameConfig":{"queueId":2400},"localMember":{"summonerId":1,"isLeader":true},"canStartActivity":true,
+             "members":[{"summonerId":1,"summonerName":"Me","isLeader":true},{"summonerId":2,"summonerName":"Other","isLeader":false}]}
+            """, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+        Check(withMembers.IsLeader && withMembers.Members.Length == 2 && withMembers.Members[1].Name == "Other" && !withMembers.Members[1].IsLeader);
+        mock.Phase = "Lobby";
+        api.Invite(mock.Party, "Other#TAG", default).GetAwaiter().GetResult();
+        Check(mock.Writes.TakeLast(2).First() == "POST /lol-summoner/v2/summoners/names" &&
+            mock.Writes.Last() == "POST /lol-lobby/v2/lobby/invitations" &&
+            mock.Body[0].GetProperty("toSummonerId").GetInt64() == 9);
+        api.Kick(mock.Party, 9, default).GetAwaiter().GetResult();
+        Check(mock.Writes.Last() == "POST /lol-lobby/v2/lobby/members/9/kick");
+        api.Promote(mock.Party, 9, default).GetAwaiter().GetResult();
+        Check(mock.Writes.Last() == "POST /lol-lobby/v2/lobby/members/9/promote");
         Console.WriteLine("Play modes, lobby, positions, matchmaking and stale-state checks passed.");
     }
 
@@ -95,6 +109,8 @@ static class PlayChecks
             {
                 Writes.Add($"{request.Method} {path}");
                 if (request.Content != null) Body = await request.Content.ReadFromJsonAsync<JsonElement>(token);
+                if (path == "/lol-summoner/v2/summoners/names")
+                    return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new[] { new { summonerId = 9, displayName = "Other#TAG" } }) };
                 return new HttpResponseMessage(HttpStatusCode.NoContent);
             }
             object data = path switch

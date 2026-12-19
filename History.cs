@@ -1,5 +1,6 @@
 using System.Net.Http;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace RiftLive;
 
@@ -51,6 +52,8 @@ public record FinishedPlayer(int ParticipantId, int ChampionId, int TeamId, Tota
     };
     public GuideEntry? Champion => Loadout.Champions.GetValueOrDefault(ChampionId);
     public string Name { get; init; } = "";
+    // Why the badge says what it says; recomputed on load, so it is not written into history files.
+    [JsonIgnore] public string RatingHint { get; init; } = "";
     public string CopyName => Name == "" ? Champion?.Name ?? "" : Name;
     public string CopyHint => Lang.T("Common.ClickToCopy", CopyName);
     public string Label => Name == "" ? Champion?.Name ?? "" : Name + "  ·  " + (Champion?.Name ?? "");

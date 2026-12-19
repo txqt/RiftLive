@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO;
 using System.Net.Http;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace RiftLive;
 
@@ -32,6 +33,21 @@ public record MayhemAugment(int Id, string Rarity, int Games, double WinRate, do
 
     public static async Task<MayhemAugment[]> Load(int championId, CancellationToken token)
     {
+        MayhemAugment[]? primary = null;
+        Exception? last = null;
+        try { primary = await LoadArammeta(championId, token); }
+        catch (Exception ex) when (!token.IsCancellationRequested && ex is HttpRequestException or JsonException or TaskCanceledException) { last = ex; }
+        try { return primary == null ? await LoadAramkit(championId, token) : Merge(primary, await LoadAramkit(championId, token)); }
+        catch (Exception ex) when (!token.IsCancellationRequested &&
+            ex is HttpRequestException or JsonException or TaskCanceledException or FormatException)
+        {
+            if (primary != null) return primary;
+            throw last ?? ex;
+        }
+    }
+
+    static async Task<MayhemAugment[]> LoadArammeta(int championId, CancellationToken token)
+    {
         Exception? last = null;
         foreach (var source in Sources)
         {
@@ -46,6 +62,48 @@ public record MayhemAugment(int Id, string Rarity, int Games, double WinRate, do
             }
         }
         throw last ?? new HttpRequestException();
+    }
+
+    const string AramkitSite = "https://aramkit.com/en-US/champions", AramkitCdn = "https://data.aramkit.com";
+    const string PatchToken = @"(\d+\.\d+)-(\d{8}-[0-9a-f]{12})";
+
+    // ARAMKit serves the same per-champion numbers under a CDN path that carries the patch token from its page.
+    static async Task<MayhemAugment[]> LoadAramkit(int championId, CancellationToken token)
+    {
+        var html = await Meta.Fetch(AramkitSite, token);
+        var version = Regex.Match(html, PatchToken);
+        if (!version.Success) throw new FormatException();
+        var json = await Meta.Fetch($"{AramkitCdn}/data/{version.Groups[1].Value}-{version.Groups[2].Value}/stats/all/champion-details/{championId}.json", token);
+        return ParseAramkit(json);
+    }
+
+    // {"augments":{"all":[{"id":1388,"rank":1,"sampleCount":103543,"winRate":0.5634,"pickRate":0.0638}]}}
+    public static MayhemAugment[] ParseAramkit(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        var rows = new List<MayhemAugment>();
+        foreach (var item in doc.RootElement.GetProperty("augments").GetProperty("all").EnumerateArray())
+        {
+            int id = item.GetProperty("id").GetInt32(), games = item.GetProperty("sampleCount").GetInt32();
+            if (games < 100) continue;
+            rows.Add(new(id, Augment.Find(id)?.Rarity ?? "", games, item.GetProperty("winRate").GetDouble(),
+                item.GetProperty("pickRate").GetDouble(), -item.GetProperty("rank").GetInt32()));
+        }
+        return rows.OrderByDescending(row => row.Score).ToArray();
+    }
+
+    // Both sources rank the same augments, each on its own scale: keep each row's standing within its source,
+    // so neither source's unit swamps the other and a shared id is kept once (the first source wins).
+    public static MayhemAugment[] Merge(MayhemAugment[] primary, MayhemAugment[] extra)
+    {
+        var all = primary.Concat(extra.Where(row => primary.All(other => other.Id != row.Id))).ToArray();
+        double Standing(MayhemAugment row)
+        {
+            var source = primary.Any(other => other.Id == row.Id) ? primary : extra;
+            int index = Array.FindIndex(source, other => other.Id == row.Id);
+            return 1 - index / (double)Math.Max(1, source.Length);
+        }
+        return all.Select(row => row with { Score = Standing(row) }).OrderByDescending(row => row.Score).ToArray();
     }
 
     public static MayhemAugment[] Parse(string json)

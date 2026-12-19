@@ -15,15 +15,20 @@ public partial record Result
     public static Result Create(FinishedGame game, FinishedPlayer me, string? live = null)
     {
         var players = game.Participants;
-        double Score(FinishedPlayer p)
+        // The weights are unchanged; the breakdown is what the badge tooltip shows.
+        (double Score, string Detail) Rate(FinishedPlayer p)
         {
             var s = p.Stats;
             double Share(Func<Totals, int> metric) => (double)metric(s) / Math.Max(1, players.Max(x => metric(x.Stats)));
             int kills = players.Where(x => game.Squad(x) == game.Squad(p)).Sum(x => x.Stats.Kills);
             double kp = Math.Min(1, (s.Kills + s.Assists) / (double)Math.Max(1, kills));
-            return 35 * Share(x => x.TotalDamageDealtToChampions) + 30 * kp +
-                20.0 / (1 + s.Deaths / 4.0) + 10 * Share(x => x.VisionScore) + 5 * Share(x => x.TotalHeal);
+            double damage = 35 * Share(x => x.TotalDamageDealtToChampions), participation = 30 * kp,
+                survival = 20.0 / (1 + s.Deaths / 4.0), vision = 10 * Share(x => x.VisionScore), heal = 5 * Share(x => x.TotalHeal);
+            return (damage + participation + survival + vision + heal,
+                Lang.T("Post.ScoreBreakdown", damage, participation, survival, vision, heal));
         }
+        var scored = players.GroupBy(p => p.ParticipantId).ToDictionary(group => group.Key, group => Rate(group.First()));
+        double Score(FinishedPlayer p) => scored[p.ParticipantId].Score;
         var ranks = players.Length < 2 || players.Any(p => game.Squad(p) <= 0)
             ? [] : players.OrderByDescending(Score).ThenBy(p => p.ParticipantId).ToArray();
         var mvp = ranks.FirstOrDefault(p => p.Stats.Win == true) ?? ranks.FirstOrDefault();
@@ -32,6 +37,7 @@ public partial record Result
         {
             int pos = Array.IndexOf(ranks, p) + 1;
             return p with { Place = pos, Rating = Score(p), Mvp = p == mvp, Svp = p == svp,
+                RatingHint = scored[p.ParticipantId].Detail,
                 Augments = string.Join(" · ", p.Stats.AugmentIds.Select(id => $"#{id}")) };
         }).ToArray();
         var self = rated.FirstOrDefault(p => p.ParticipantId == me.ParticipantId && p.ChampionId == me.ChampionId) ?? me;
