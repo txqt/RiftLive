@@ -48,19 +48,16 @@ public partial class Overlay : Window
     readonly AugmentWatch watch;
     // Where the badges sit, so the next OCR pass masks them instead of reading our own text.
     readonly List<Rect> badgeRects = [];
-    readonly MayhemAdvice.ElixirClock elixirClock = new();
-    AugmentReading[] shownReadings = [];
+    readonly AugmentSession session = new();
     readonly bool debug = Environment.GetCommandLineArgs().Contains("--overlay-debug");
     Match? match;
     Advice? advice;
     MayhemAugment[] augments = [];
-    // The augment the player confirmed by clicking its badge (Riot never exposes the choice).
-    Augment? chosenAugment;
-    int chosenId;
     bool enabled = true;
     bool interactive;
     double scale = 1;
     int augmentsFor;
+    DateTime nextAugmentsTry;
     string shownTips = "";
     string readKeys = "Ctrl+Shift+A";
 
@@ -191,11 +188,6 @@ public partial class Overlay : Window
     // A visible empty window is exactly what costs frames, so there must be something to draw.
     public static bool MayShow(bool enabled, bool focused, bool interactive, bool content) => enabled && content && (focused || interactive);
 
-    // Clicking the chosen badge again clears it; anything else selects it.
-    public static (int Id, bool Chosen) Toggle(int chosenId, int clickedId) => chosenId == clickedId ? (0, false) : (clickedId, true);
-
-    public static string ChosenLine(Augment? chosen) => chosen == null ? "" : Lang.T("Mayhem.Chosen", chosen.Label);
-
     bool HasContent => Panel.Visibility == Visibility.Visible || Badges.Children.Count > 0;
 
     void RefreshVisibility() => Visibility = Shown(Panel.Visibility == Visibility.Visible, Badges.Children.Count > 0);
@@ -209,41 +201,31 @@ public partial class Overlay : Window
     public void Update(Match? value)
     {
         match = value;
-        if (value?.Me is { } me && value.Mode == "ARAM Mayhem" && me.ChampionId > 0 && me.ChampionId != augmentsFor)
+        session.Update(value);
+        if (value?.Me is { } me && value.Mode == "ARAM Mayhem" && me.ChampionId > 0)
         {
-            augmentsFor = me.ChampionId;
-            // Prefetched during champ select; an empty cache just means no stats, never a request from here.
-            augments = MayhemAugment.Cached(me.ChampionId) ?? [];
-            if (augments.Length == 0) _ = LoadAugments(me.ChampionId);
+            if (me.ChampionId != augmentsFor)
+            {
+                augmentsFor = me.ChampionId;
+                nextAugmentsTry = default;
+                augments = MayhemAugment.Cached(me.ChampionId) ?? [];
+            }
+            // A failed fetch must not leave the rest of the match without grades: retry with a backoff.
+            if (augments.Length == 0 && DateTime.UtcNow >= nextAugmentsTry)
+            {
+                nextAugmentsTry = DateTime.UtcNow.AddSeconds(30);
+                _ = LoadAugments(me.ChampionId);
+            }
         }
         if (value?.Mode != "ARAM Mayhem" && augmentsFor != 0)
         {
             augmentsFor = 0;
+            nextAugmentsTry = default;
             augments = [];
-            chosenAugment = null;
-            chosenId = 0;
             ClearBadges();
         }
         RefreshTips();
         Follow();
-    }
-
-    // Mayhem-only hints: each is a heuristic and says why, so the player can judge it.
-    string MayhemHints(Match match)
-    {
-        if (match.Mode != "ARAM Mayhem" || match.Me is not { } me) return "";
-        var lines = new List<string>();
-        if (ChosenLine(chosenAugment) is { Length: > 0 } chosenLine) lines.Add(chosenLine);
-        if (MayhemAdvice.Anvil(me.ChampionId, match, chosenAugment) is { } anvil)
-            lines.Add(Lang.T("Mayhem.Anvil", anvil.Shard, anvil.Reason));
-        if (MayhemAdvice.Elixir(me.ChampionId, match, elixirClock.DrunkAt, chosenAugment) is { } elixir)
-        {
-            elixirClock.Update(match.Seconds, match.MyGold, elixir.State);
-            lines.Add(Lang.T("Mayhem.Elixir", elixir.Elixir, Lang.T("Mayhem.State." + elixir.State.Replace(" ", "")), elixir.Reason));
-        }
-        if (MayhemAdvice.Boots(match) is { Sell: true } boots)
-            lines.Add(Lang.T("Mayhem.Boots", boots.Reason));
-        return string.Join("\n", lines);
     }
 
     void RefreshTips()
@@ -255,9 +237,10 @@ public partial class Overlay : Window
             RefreshVisibility();
             return;
         }
-        var next = LiveTips.NextItem(advice, match.MyItems, chosenAugment);
+        var view = session.View(match, augments);
+        var next = LiveTips.NextItem(advice, match.MyItems, session.Chosen);
         var enemy = LiveTips.EnemySummary(match);
-        var mayhem = MayhemHints(match);
+        var mayhem = view.Hints;
         NextText.Text = next?.Name ?? Lang.T("Overlay.NoItemSuggestion");
         NextIcons.ItemsSource = next == null ? null : Loadout.Icons([next.Value.Id]);
         EnemyWatch.Text = enemy;
@@ -271,8 +254,8 @@ public partial class Overlay : Window
         RefreshVisibility();
     }
 
-    // Champ select normally warms the cache. This one-shot fallback covers a match that started
-    // without it: it runs once per champion, never inside the OCR loop, and only redraws the badges.
+    // Champ select normally warms the cache; this fallback covers a match that started without it.
+    // Update retries it with a backoff, so one failed fetch does not cost the whole match's grades.
     async Task LoadAugments(int champion)
     {
         try
@@ -280,7 +263,7 @@ public partial class Overlay : Window
             await MayhemAugment.Prefetch(champion, stop.Token);
             if (champion != augmentsFor) return;
             augments = MayhemAugment.Cached(champion) ?? [];
-            if (shownReadings.Length > 0) ShowBadges(shownReadings);
+            if (session.Readings.Length > 0) ShowBadges(session.Readings);
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
     }
@@ -321,18 +304,12 @@ public partial class Overlay : Window
     void ShowBadges(AugmentReading[] readings)
     {
         ClearBadges();
-        shownReadings = readings;
-        // A new offer drops the choice made on the previous one.
-        if (readings.All(reading => reading.Augment.Id != chosenId))
+        session.Offer(readings);
+        var view = session.View(match, augments);
+        foreach (var shown in view.Badges)
         {
-            chosenAugment = null;
-            chosenId = 0;
-        }
-        foreach (var reading in readings)
-        {
-            var stat = augments.FirstOrDefault(a => a.Id == reading.Augment.Id);
-            var grade = stat?.Grade(augments) ?? "?";
-            var color = GradeColor(grade);
+            var reading = shown.Reading;
+            var color = GradeColor(shown.Grade);
             var badge = new Border
             {
                 Background = Palette.Brush("Surface.BadgeBackdrop"),
@@ -340,7 +317,7 @@ public partial class Overlay : Window
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(6),
                 Padding = new Thickness(7 * scale, 1 * scale, 7 * scale, 1 * scale),
-                Child = BadgeContent(reading.Augment, color, stat == null ? grade : $"{grade} {stat.WinRate * 100:0}%")
+                Child = BadgeContent(reading.Augment, color, shown.Text)
             };
             badge.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             var left = reading.Bounds.Left + (reading.Bounds.Width - badge.DesiredSize.Width) / 2;
@@ -352,16 +329,12 @@ public partial class Overlay : Window
             // Clickable only while the overlay is interactive (Ctrl+Shift+F); marks which augment was taken.
             badge.MouseLeftButtonDown += (_, _) =>
             {
-                var (id, chosen) = Toggle(chosenId, reading.Augment.Id);
-                chosenId = id;
-                chosenAugment = chosen ? reading.Augment : null;
+                session.Choose(reading.Augment.Id);
                 RefreshTips();
             };
             Badges.Children.Add(badge);
         }
-        var traits = match?.Me is { } player ? LiveTips.Traits(player.ChampionId) : default;
-        PickWatch.Text = string.Join("\n", MayhemAdvice.Pick(readings.Select(reading => reading.Augment).ToArray(), augments, traits.Magic, traits.Physical)
-            .Select(pick => pick.Line));
+        PickWatch.Text = view.Picks;
         Log($"badges: {readings.Length} at {string.Join(", ", readings.Select(r => $"{(int)r.Bounds.X},{(int)r.Bounds.Y}"))}");
         RefreshVisibility();
     }

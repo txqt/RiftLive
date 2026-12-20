@@ -15,9 +15,9 @@ public static class LocalProfile
     {
         var notices = new List<LpNotice>();
         try { notices.Add(await api.Read<LpNotice>("lol-ranked/v1/current-lp-change-notification", token)); }
-        catch (Exception ex) when (History.Missing(ex) && !token.IsCancellationRequested) { } // 204 outside ranked results.
+        catch (Exception ex) when (Failure.Missing(ex) && !token.IsCancellationRequested) { } // 204 outside ranked results.
         try { notices.AddRange(await api.Read<LpNotice[]>("lol-ranked/v1/notifications", token)); }
-        catch (Exception ex) when (History.Missing(ex) && !token.IsCancellationRequested)
+        catch (Exception ex) when (Failure.Missing(ex) && !token.IsCancellationRequested)
         { if (notices.Count == 0) messages?.Add(Lang.T("Local.NoLpNotices")); }
         return notices;
     }
@@ -35,7 +35,7 @@ public static class LocalProfile
             if (!notices.Any(n => n?.GameId == gameId && n.LeaguePointsDelta.HasValue)) continue;
             FinishedGame? game = null;
             try { game = (await History.Recent(api, token)).FirstOrDefault(g => g.GameId == gameId); }
-            catch (Exception ex) when (History.Missing(ex) && !token.IsCancellationRequested)
+            catch (Exception ex) when (Failure.Missing(ex) && !token.IsCancellationRequested)
             { /* The game detail can still be available. */ }
             var result = game == null ? await History.Direct(api, gameId, token) : new Result(game, game.Participants[0]);
             if (result == null) continue;
@@ -55,7 +55,7 @@ public static class LocalProfile
         var messages = new List<string>();
         Ranked? ranked = null;
         try { ranked = await api.Read<Ranked>("lol-ranked/v1/current-ranked-stats", token); }
-        catch (Exception ex) when (History.Missing(ex) && !token.IsCancellationRequested) { messages.Add(Lang.T("Local.RankUnavailable")); }
+        catch (Exception ex) when (Failure.Missing(ex) && !token.IsCancellationRequested) { messages.Add(Lang.T("Local.RankUnavailable")); }
         Rank? Find(string type)
         {
             var q = ranked?.Queues?.FirstOrDefault(x => x?.QueueType == type);
@@ -65,14 +65,14 @@ public static class LocalProfile
         var notices = lpFolder == null ? [] : await Notifications(api, token, messages);
         var history = new History(api);
         try { await history.Refresh(token); }
-        catch (Exception ex) when (History.Missing(ex) && !token.IsCancellationRequested) { messages.Add(Lang.T("Local.HistoryUnavailable")); }
+        catch (Exception ex) when (Failure.Missing(ex) && !token.IsCancellationRequested) { messages.Add(Lang.T("Local.HistoryUnavailable")); }
         if ((await api.Read<Account>(path, token)).Puuid != user.Puuid) throw new JsonException();
         token.ThrowIfCancellationRequested();
         LpHistory? lp = null;
         if (lpFolder != null)
         {
             try { lp = LpHistory.Merge(lpFolder, user.Puuid, history.Games, notices); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            catch (Exception ex) when (Failure.Kind(ex) is FailureKind.Storage or FailureKind.Malformed)
             { messages.Add(Lang.T("Local.LpFileUnavailable")); }
         }
         var games = new List<RecentGame>();

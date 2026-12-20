@@ -63,8 +63,8 @@ public record FinishedGame(long GameId, int QueueId, string GameMode, long GameD
 {
     public long GameCreation { get; init; }
     public bool Valid => GameId > 0 && Participants is { Length: > 0 } && Participants.All(p => p?.Stats != null);
-    public string Mode => Meta.QueueLabel(QueueId, GameMode);
-    public bool Arena => GameMode == "CHERRY" || Meta.ModeFor(QueueId) == "arena";
+    public string Mode => Queues.QueueLabel(QueueId, GameMode);
+    public bool Arena => GameMode == "CHERRY" || Queues.ModeFor(QueueId) == "arena";
     public int Squad(FinishedPlayer p) => Arena ? Math.Max(0, p.Stats.PlayerSubteamId) : p.TeamId;
     public string Clock => $"{GameDuration / 60}:{GameDuration % 60:00}";
 }
@@ -100,7 +100,8 @@ public class History(LeagueClient api)
     public Dictionary<long, string> Snapshots { get; } = [];
     public SupportReport Support { get; } = new(api);
     public Result[] Games { get; private set; } = [];
-    public static bool Missing(Exception ex) => ex is HttpRequestException or JsonException or OperationCanceledException or ObjectDisposedException;
+    // The pure aggregation is a separate module: it only needs the games, never this client.
+    public TeamStats Stats => new(Games.Select(g => g.Game));
 
     internal static async Task<FinishedGame[]> Recent(LeagueClient api, CancellationToken token)
     {
@@ -147,7 +148,7 @@ public class History(LeagueClient api)
             var me = named.Participants.FirstOrDefault(p => p.ParticipantId == matches[0].ParticipantId);
             return me?.Stats.Win == null || me.ChampionId <= 0 ? null : new(named, me);
         }
-        catch (Exception ex) when (Missing(ex) && !token.IsCancellationRequested) { return null; }
+        catch (Exception ex) when (Failure.Missing(ex) && !token.IsCancellationRequested) { return null; }
     }
 
     public async Task Refresh(CancellationToken token, long endedGame = 0, long activeGame = 0)
@@ -155,7 +156,7 @@ public class History(LeagueClient api)
         FinishedGame[] games;
         Result? verified = null;
         try { games = await Recent(api, token); }
-        catch (Exception ex) when (endedGame > 0 && Missing(ex) && !token.IsCancellationRequested)
+        catch (Exception ex) when (endedGame > 0 && Failure.Missing(ex) && !token.IsCancellationRequested)
         {
             verified = await Direct(api, endedGame, token);
             if (verified == null) throw;
@@ -187,7 +188,7 @@ public class History(LeagueClient api)
                         full.Participants.Any(p => p.ParticipantId == me.ParticipantId && p.ChampionId == me.ChampionId))
                         loaded[game.GameId] = Named(full, doc.Deserialize<Participants>(Web)?.ParticipantIdentities);
                 }
-                catch (Exception ex) when (Missing(ex) && !token.IsCancellationRequested) { }
+                catch (Exception ex) when (Failure.Missing(ex) && !token.IsCancellationRequested) { }
             }
         }
         token.ThrowIfCancellationRequested();
@@ -197,49 +198,6 @@ public class History(LeagueClient api)
         Games = games.Select(g => Result.Create(loaded.GetValueOrDefault(g.GameId, g), g.Participants[0], Snapshots.GetValueOrDefault(g.GameId))).ToArray();
         foreach (var key in Ranks.Keys.Except(keep).ToArray()) Ranks.Remove(key);
         Games = Games.Select(r => r with { Benchmark = Benchmarks.Compare(r, Games, Ranks) }).ToArray();
-    }
-
-    IEnumerable<(Totals Stats, double Minutes)> Samples(int id, int queue) =>
-        Games.Where(g => g.Game.QueueId == queue && g.Game.GameDuration > 0)
-            .SelectMany(g => g.Game.Participants.Where(p => p.ChampionId == id)
-                .Select(p => (p.Stats, g.Game.GameDuration / 60.0)));
-
-    public string PlayerStats(int id, int queue)
-    {
-        var games = Samples(id, queue).ToArray();
-        if (games.Length == 0) return "";
-        var split = DamageSplit(games.Select(g => g.Stats));
-        var pace = Lang.T("Post.LocalPace", games.Length, games.Average(p => p.Stats.Score.CreepScore / p.Minutes).ToString("0.0"), games.Average(p => p.Stats.TotalDamageDealtToChampions / p.Minutes).ToString("0"));
-        return split == "" ? pace : split + " · " + pace;
-    }
-
-    public string DamageSplit(int id, int queue) => DamageSplit(Samples(id, queue).Select(g => g.Stats));
-
-    static string DamageSplit(IEnumerable<Totals> stats)
-    {
-        var damage = stats.Where(ValidDamage).ToArray();
-        double total = damage.Sum(g => (double)g.TotalDamageDealtToChampions);
-        double Percent(Func<Totals, int> pick) => 100 * damage.Sum(g => (double)pick(g)) / total;
-        return total == 0 ? "" : Lang.T("Post.LocalDamage", damage.Length, Percent(s => s.PhysicalDamageDealtToChampions).ToString("0"), Percent(s => s.MagicDamageDealtToChampions).ToString("0"), Percent(s => s.TrueDamageDealtToChampions).ToString("0"));
-    }
-
-    static bool ValidDamage(Totals s) => s.TotalDamageDealtToChampions > 0 && s.PhysicalDamageDealtToChampions >= 0 &&
-        s.MagicDamageDealtToChampions >= 0 && s.TrueDamageDealtToChampions >= 0 &&
-        (s.PhysicalDamageDealtToChampions > 0 || s.MagicDamageDealtToChampions > 0 || s.TrueDamageDealtToChampions > 0) &&
-        Math.Abs((long)s.PhysicalDamageDealtToChampions + s.MagicDamageDealtToChampions + s.TrueDamageDealtToChampions - s.TotalDamageDealtToChampions) <= 3;
-
-    public string Estimate(IEnumerable<int> ids, int queue)
-    {
-        var champions = ids.ToArray();
-        if (champions.Length == 0) return "";
-        var samples = Games.Where(g => g.Game.QueueId == queue && g.Game.GameDuration > 0).SelectMany(g => g.Game.Participants)
-            .Where(p => p.ChampionId > 0 && ValidDamage(p.Stats)).ToLookup(p => p.ChampionId, p => p.Stats);
-        var known = champions.Where(id => samples.Contains(id)).ToArray();
-        if (known.Length != champions.Length)
-            return Lang.T("Post.TeamDamageUnavailable", known.Length, champions.Length);
-        double Mean(Func<Totals, int> part) => 100 * known.Sum(id => samples[id].Average(part)) /
-            known.Sum(id => samples[id].Average(s => s.TotalDamageDealtToChampions));
-        return Lang.T("Post.Estimate", known.Length, champions.Length, known.Distinct().Sum(id => samples[id].Count()), Mean(s => s.PhysicalDamageDealtToChampions).ToString("0"), Mean(s => s.MagicDamageDealtToChampions).ToString("0"), Mean(s => s.TrueDamageDealtToChampions).ToString("0"));
     }
 }
 
@@ -283,7 +241,7 @@ public class Roster
             if (!string.IsNullOrEmpty(local.Puuid))
                 Mine = game.PlayerChampionSelections?.FirstOrDefault(s => s?.Puuid == local.Puuid)?.ChampionId ?? 0;
         }
-        catch (Exception ex) when (History.Missing(ex)) { }
+        catch (Exception ex) when (Failure.Missing(ex)) { }
         if (QueueId == 3140)
         {
             // Practice gameflow can list unrelated opponents. Only Live Client knows the bots.
@@ -296,12 +254,12 @@ public class Roster
         var red = (game.TeamTwo ?? []).OfType<Member>().ToArray();
         var allPlayers = blue.Concat(red).ToArray();
         static int Squad(Member p) => p.PlayerSubteamId > 0 ? p.PlayerSubteamId : p.SubteamId;
-        bool arena = Meta.ModeFor(QueueId) == "arena";
+        bool arena = Queues.ModeFor(QueueId) == "arena";
         Teams = arena
             ? allPlayers.GroupBy(Squad)
                 .Select(g => (g.Key > 0 ? Lang.T("Post.TeamLabel", g.Key) : Lang.T("Post.ArenaWaiting"), g.Select(Champion).ToArray())).ToArray()
             : [(Lang.T("Post.BlueTeam"), blue.Select(Champion).ToArray()), (Lang.T("Post.RedTeam"), red.Select(Champion).ToArray())];
-        if (Meta.BotRift(QueueId))
+        if (Queues.BotRift(QueueId))
             for (int i = 0; i < Teams.Length; i++)
                 if (Teams[i].Ids.Length == 0) Teams[i].Label += Lang.T("History.WaitingBots");
         var unique = allPlayers.GroupBy(Champion).Where(g => g.Key > 0 && g.Count() == 1)
@@ -326,7 +284,7 @@ public class Roster
                 var level = all.FirstOrDefault(x => x?.ChampionId == pick.ChampionId);
                 if (level != null) info.Add(Lang.T("Post.Mastery", level.ChampionLevel));
             }
-            catch (Exception ex) when (History.Missing(ex)) { }
+            catch (Exception ex) when (Failure.Missing(ex)) { }
             try
             {
                 var stats = await api.Read<Ranked>($"lol-ranked/v1/ranked-stats/{pick.Puuid}", token);
@@ -338,7 +296,7 @@ public class Roster
                         (solo.Wins + solo.Losses > 0 ? Lang.T("Post.WinRateSuffix", (100.0 * solo.Wins / (solo.Wins + solo.Losses)).ToString("0")) : ""));
                 }
             }
-            catch (Exception ex) when (History.Missing(ex)) { }
+            catch (Exception ex) when (Failure.Missing(ex)) { }
             Details[pick.ChampionId] = string.Join("  ·  ", info);
         }
     }

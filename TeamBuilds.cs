@@ -29,25 +29,25 @@ public static partial class Meta
 
     public static async Task<TeamSamples> TeamGuides(Advice guide, CancellationToken token)
     {
-        if (guide.Mode != "ranked" || guide.Queue is not (0 or 420) || Lane(guide.Lane) == "" || guide.Patch == "") throw new FormatException();
+        if (guide.Mode != "ranked" || guide.Queue is not (0 or 420) || Queues.Lane(guide.Lane) == "" || guide.Patch == "") throw new FormatException();
         var pairs = new List<Pair>();
         var matches = new List<TeamBuild>();
         int checkedGames = 0;
         try
         {
-            var table = await Page($"champions/{Key(guide.Id)}/synergies/{Lane(guide.Lane)}?tier=master_plus", token);
+            var table = await Page($"champions/{Key(guide.Id)}/synergies/{Queues.Lane(guide.Lane)}?tier=master_plus", token);
             if (SelectedLane(table, guide.Lane) && table.Contains("value=\"master_plus\" selected=\"\"") && Grab(table, @"<title>[^<]+?Patch ([0-9.]+)") == guide.Patch)
             {
                 foreach (var row in Rows(table))
                 {
                     var champ = ChampionNumber(Grab(row, @"/lol/champions/(\w+)/build/"));
-                    var lane = Lane(Grab(row, @"/build/(\w+)"));
+                    var lane = Queues.Lane(Grab(row, @"/build/(\w+)"));
                     var stats = All(Plain(row), @"[\d.]+% ([\d,]+) ([\d.]+%)$").FirstOrDefault();
                     if (champ != 0 && lane != "" && stats != null) pairs.Add(new(champ, lane, stats.Groups[2].Value, stats.Groups[1].Value));
                 }
             }
         }
-        catch (Exception ex) when (AdviceView.Unavailable(ex) && !token.IsCancellationRequested) { }
+        catch (Exception ex) when (Failure.Web(ex) && !token.IsCancellationRequested) { }
         var html = await Page("probuilds/champions/" + Key(guide.Id), token, true);
         var pros = ParsePros(html, guide.Id);
         // Bound public detail requests to three recent, same-patch matches per explicit selection.
@@ -73,7 +73,7 @@ public static partial class Meta
                 var team = ReadTeam(match.Replace("\\\"", "\""), guide, pro);
                 if (team != null) matches.Add(team);
             }
-            catch (Exception ex) when (AdviceView.Unavailable(ex) && !token.IsCancellationRequested) { }
+            catch (Exception ex) when (Failure.Web(ex) && !token.IsCancellationRequested) { }
         }
         return new(pairs.ToArray(), matches.ToArray(), checkedGames);
     }

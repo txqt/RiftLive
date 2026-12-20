@@ -110,7 +110,7 @@ public partial class ExplorePane : UserControl
             rows = data;
             Filter();
         }
-        catch (Exception ex) when (AdviceView.Unavailable(ex))
+        catch (Exception ex) when (Failure.Web(ex))
         {
             if (current == pending) Summary.Text = Lang.T("Explore.SourceUnavailable");
         }
@@ -194,7 +194,7 @@ public partial class ExplorePane : UserControl
             if (headings.Count > 1) Contents.Visibility = Visibility.Visible;
             Contents.SelectedIndex = 0;
         }
-        catch (Exception ex) when (AdviceView.Unavailable(ex))
+        catch (Exception ex) when (Failure.Web(ex))
         {
             if (current != pending || pending.IsCancellationRequested) return;
             ArticleBody.Children.Clear();

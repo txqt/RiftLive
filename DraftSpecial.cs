@@ -47,7 +47,7 @@ public partial class DraftPane
         MayhemSource.Visibility = When(s.Source == "aram-mayhem");
         if (tierKey != (s.GameId, s.Source)) RefreshTiers(s);
         if (s.Subset) PhaseLabel.Text = s.Mode + (s.Choosing ? Lang.T("Draft.ChampionSelectSuffix") : Lang.T("Draft.BuildSuffix"));
-        else if (Meta.BotRift(s.QueueId)) PhaseLabel.Text = s.Mode + "  /  " + PhaseLabel.Text;
+        else if (Queues.BotRift(s.QueueId)) PhaseLabel.Text = s.Mode + "  /  " + PhaseLabel.Text;
         SearchPanel.Visibility = When(!s.Subset && !s.Locked);
         ChoicePanel.Visibility = When(s.Choosing);
         SavedPanel.Visibility = When(!s.Choosing);
@@ -56,9 +56,9 @@ public partial class DraftPane
         ShowOptions(s);
         LoadSkins(s);
         BenchSection.Visibility = When(s.BenchEnabled && Bench.HasItems);
-        Damage.Text = History?.Estimate(s.MyTeam.Select(p => p.ChampionId), s.QueueId) ?? "";
+        Damage.Text = History?.Stats.Estimate(s.MyTeam.Select(p => p.ChampionId), s.QueueId) ?? "";
         if (History != null && s.TheirTeam.Any(p => p.ChampionId > 0))
-            Damage.Text += Lang.T("Draft.OpponentsPrefix") + History.Estimate(s.TheirTeam.Select(p => p.ChampionId), s.QueueId);
+            Damage.Text += Lang.T("Draft.OpponentsPrefix") + History.Stats.Estimate(s.TheirTeam.Select(p => p.ChampionId), s.QueueId);
         Advice.SetAllies(s.MyTeam.Where(p => p.CellId != s.LocalPlayerCellId && p.ChampionId > 0).Select(p => p.ChampionId).ToArray());
         var id = s.Me?.ChampionId ?? 0;
         if (s.Locked && adviceKey != (s.GameId, id))
@@ -83,7 +83,7 @@ public partial class DraftPane
             var rows = await Meta.Tiers(s.Source!, stop, preferOpgg);
             if (request == tierRequest) SetTiers(s, rows);
         }
-        catch (Exception ex) when (AdviceView.Unavailable(ex))
+        catch (Exception ex) when (Failure.Web(ex))
         {
             if (request == tierRequest && session?.Source == "aram-mayhem") TierSource.Text = Lang.T("Draft.TiersUnavailable");
         }
@@ -211,10 +211,10 @@ public partial class DraftPane
             Advice.Source.Text = Lang.T("Draft.NoVerifiedGuide");
             return;
         }
-        var lane = Meta.Lane(shown.Me?.AssignedPosition);
+        var lane = Queues.Lane(shown.Me?.AssignedPosition);
         var data = await Advice.Load(id, shown.Source, lane, stop, shown.QueueId);
         if (data != null && adviceKey == (shown.GameId, id)) ShowSuggestion(data);
-        if (Meta.BotRift(shown.QueueId)) return;
+        if (Queues.BotRift(shown.QueueId)) return;
         if (data != null && !data.AutoEligible && enabled.Any)
         {
             Feedback.Text = Lang.T("Draft.ViewOnlyMode");
@@ -226,7 +226,7 @@ public partial class DraftPane
         if (enabled.Items && enabled.Strategy >= 2 && data.Mode == "ranked")
         {
             try { pros = await Meta.Pro(id, stop); }
-            catch (Exception ex) when (AdviceView.Unavailable(ex)) { }
+            catch (Exception ex) when (Failure.Web(ex)) { }
             if (adviceKey != (shown.GameId, id) || stop.IsCancellationRequested) return;
         }
         if (busy) { Feedback.Text = Lang.T("Draft.AutoImportSkipped"); return; }

@@ -31,6 +31,7 @@ public class App : Application
 public partial class MainWindow : Window
 {
     readonly CancellationTokenSource stop = new();
+    readonly LiveSession live;
     readonly Overlay overlay;
     readonly System.Windows.Threading.DispatcherTimer toastTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     MatchTracker tracker = new();
@@ -46,8 +47,9 @@ public partial class MainWindow : Window
     {
         // The language must be applied before the XAML loads, so DynamicResource keys resolve.
         try { Lang.Apply(preferences == null ? null : Preferences.Load(preferences).Language); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { Lang.Apply(null); }
+        catch (Exception ex) when (Failure.Kind(ex) is FailureKind.Storage or FailureKind.Malformed) { Lang.Apply(null); }
         InitializeComponent();
+        live = new LiveSession(stop.Token);
         overlay = new Overlay(this);
         toastTimer.Tick += (_, _) => { toastTimer.Stop(); ToastPanel.Visibility = Visibility.Collapsed; };
         Waiting.DataContext = Match.Parse(App.Read("demo.json"));
@@ -95,10 +97,9 @@ public partial class MainWindow : Window
         Draft.ClientPolled += (api, phase) =>
         {
             LookupPane.Connect(api);
-            if (api == null && connected != null)
+            if (api == null && live.Client != null)
             {
-                phaseWork?.Cancel();
-                ResetSession(null);
+                foreach (var e in live.Reset()) Handle(e);
             }
             if (PlayTab.IsChecked == true) _ = Play.Poll(api, phase, stop.Token);
         };
@@ -131,7 +132,7 @@ public partial class MainWindow : Window
         {
             overlay.Close();
             stop.Cancel();
-            phaseWork?.Cancel();
+            live.Close();
             LiveAdvice.Clear();
             Draft.ClosePopup();
             LookupPane.Stop();
@@ -216,10 +217,10 @@ public partial class MainWindow : Window
                 waitingMessage = () => DefaultMessage;
                 try
                 {
-                    var requestedRoster = roster;
+                    var requestedRoster = live.Roster;
                     var data = await client.GetStringAsync("https://127.0.0.1:2999/liveclientdata/allgamedata", stop.Token);
-                    if (requestedRoster != roster) continue;
-                    match = Match.Parse(data, roster?.Squads);
+                    if (requestedRoster != live.Roster) continue;
+                    match = Match.Parse(data, live.Roster?.Squads);
                 }
                 catch (HttpRequestException ex)
                 {
@@ -232,12 +233,12 @@ public partial class MainWindow : Window
                 catch (JsonException) { waitingMessage = () => Lang.T("Shell.WaitingPlayerData"); }
                 catch (NotSupportedException ex) { var message = ex.Message; waitingMessage = () => message; }
 
-                if (match != null && roster != null) match = Enrich(match, roster);
+                if (match != null && live.Roster is { } roster) match = Enrich(match, roster);
                 if (tracker.Observe(match) is Recap recap)
                 {
                     RecapView.DataContext = recap;
                     if (Official.DataContext == null) Snapshot.IsChecked = true;
-                    ShowPendingSnapshot();
+                    ShowPendingSnapshot(live.EndedGame);
                     ShowResult();
                 }
                 if (!preview || match != null) Display(match);
@@ -247,103 +248,65 @@ public partial class MainWindow : Window
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
     }
 
-    CancellationTokenSource? phaseWork;
-    LeagueClient? connected;
-    Roster? roster;
     (long, int) liveGuide;
-    long endedGame;
-    string[] party = [];
 
     async Task RecordRankedResult(LeagueClient api, long gameId)
     {
         try { await LocalProfile.RecordLp(api, gameId, ProfilePane.LpFolder, stop.Token); }
-        catch (Exception ex) when (History.Missing(ex) || ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (Failure.Expected(ex))
         {
-            if (connected == api && !stop.IsCancellationRequested)
+            if (live.Client == api && !stop.IsCancellationRequested)
                 LookupPane.Feedback.Text = Lang.T("Shell.LpHistoryFailed");
         }
     }
 
-    void ResetSession(LeagueClient? api)
+    void Handle(LiveEvent e)
     {
-        connected = api;
-        roster = null;
-        party = [];
-        endedGame = 0;
-        tracker = new();
-        RecapView.DataContext = null;
-        Draft.History = api == null ? null : new History(api);
-        Recent.ItemsSource = null;
-        Official.DataContext = null;
-        ShowResult();
+        // In the app every continuation is already on the UI thread; this guard covers a check run
+        // (or any host) without a dispatcher context, where an await resumes on the thread pool.
+        if (!Dispatcher.CheckAccess()) { Dispatcher.BeginInvoke(() => Handle(e)); return; }
+        switch (e)
+        {
+            case LiveEvent.SessionStarted started:
+                tracker = new();
+                RecapView.DataContext = null;
+                Draft.History = started.Api == null ? null : live.History;
+                Recent.ItemsSource = null;
+                Official.DataContext = null;
+                ShowResult();
+                break;
+            case LiveEvent.RosterLoaded:
+                if (DraftTab.IsChecked == true || PlayTab.IsChecked == true) LiveTab.IsChecked = true;
+                break;
+            case LiveEvent.MatchEnded ended:
+                ShowPendingSnapshot(ended.GameId);
+                break;
+            case LiveEvent.RankedResult ranked:
+                if (live.Client is { } api) _ = RecordRankedResult(api, ranked.GameId);
+                break;
+            case LiveEvent.HistoryReady ready:
+                Recent.ItemsSource = ready.Games;
+                Recent.SelectedIndex = ready.Games.Length == 0 ? -1 : 0;
+                break;
+            case LiveEvent.ResultsReleased:
+                Overview.IsChecked = true;
+                if (LiveTab.IsChecked == true || DraftTab.IsChecked == true) RecapTab.IsChecked = true;
+                break;
+        }
     }
 
     async void PhaseChanged(string phase, LeagueClient api)
     {
-        phaseWork?.Cancel();
-        phaseWork?.Dispose();
-        phaseWork = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
-        var token = phaseWork.Token;
-        if (phase != "InProgress") overlay.Update(null);
-        if (connected != api) ResetSession(api);
-        var history = Draft.History!;
         if (phase != "InProgress")
         {
-            if (roster?.GameId > 0)
-            {
-                endedGame = roster.GameId;
-                if (roster.QueueId is 420 or 440) _ = RecordRankedResult(api, endedGame);
-                history.Ranks[endedGame] = roster.Ranks;
-                ShowPendingSnapshot();
-            }
-            roster = null;
+            overlay.Update(null);
             liveGuide = default;
             LiveAdvice.Clear();
             LoadingAdvice.Clear();
         }
-        try
-        {
-            if (phase is "None" or "Lobby" or "EndOfGame" or "Matchmaking") party = [];
-            if (phase is "Matchmaking" or "ReadyCheck")
-            {
-                var group = await Roster.PartyIds(api, token);
-                if (!token.IsCancellationRequested) party = group;
-                return;
-            }
-            if (phase == "InProgress")
-            {
-                endedGame = 0;
-                roster = new Roster();
-                if (DraftTab.IsChecked == true || PlayTab.IsChecked == true) LiveTab.IsChecked = true;
-                await roster.Load(api, party, token);
-                token.ThrowIfCancellationRequested();
-            }
-            if (phase == "ChampSelect") return;
-            // A verified result can arrive before EndOfGame, while the recent list is still stale.
-            if (history.Games.Length > 0 && endedGame == 0) return;
-            for (int attempt = 0; attempt < 5; attempt++)
-            {
-                try { await history.Refresh(token, endedGame, roster?.GameId ?? 0); }
-                catch (Exception ex) when (endedGame > 0 && History.Missing(ex) && !token.IsCancellationRequested)
-                {
-                    await Task.Delay(3000, token);
-                    continue;
-                }
-                if (token.IsCancellationRequested) return;
-                if (endedGame == 0 || history.Games.FirstOrDefault()?.Game.GameId == endedGame)
-                {
-                    Recent.ItemsSource = history.Games;
-                    Recent.SelectedIndex = history.Games.Length == 0 ? -1 : 0;
-                    if (endedGame == 0) return;
-                    endedGame = 0;
-                    Overview.IsChecked = true;
-                    if (LiveTab.IsChecked == true || DraftTab.IsChecked == true) RecapTab.IsChecked = true;
-                    return;
-                }
-                await Task.Delay(3000, token);
-            }
-        }
-        catch (Exception ex) when (History.Missing(ex)) { }
+        // Connect is synchronous: panes rebind before the first await.
+        foreach (var e in live.Connect(api)) Handle(e);
+        foreach (var e in await live.Apply(phase, api)) Handle(e);
     }
 
     Match Enrich(Match match, Roster game)
@@ -355,15 +318,15 @@ public partial class MainWindow : Window
         Team Fill(Team team) => team with
         {
             Players = team.Players.Select(p => p with { Detail = Details(game, p.ChampionId, game.PlayerDetail(p)) }).ToArray(),
-            Damage = team.Assigned ? Draft.History?.Estimate(team.Players.Select(p => p.ChampionId), game.QueueId) ?? "" : ""
+            Damage = team.Assigned ? Draft.History?.Stats.Estimate(team.Players.Select(p => p.ChampionId), game.QueueId) ?? "" : ""
         };
         if (match.Me is { ChampionId: > 0 } me && game.GameId > 0 && liveGuide != (game.GameId, me.ChampionId))
         {
             liveGuide = (game.GameId, me.ChampionId);
-            var mode = Meta.ModeFor(game.QueueId);
+            var mode = Queues.ModeFor(game.QueueId);
             _ = LoadGuide(me.ChampionId, mode, game.QueueId);
         }
-        return match with { GameId = game.GameId, Mode = Meta.BotLabel(game.QueueId) ?? match.Mode, Teams = match.Teams.Select(Fill).ToArray() };
+        return match with { GameId = game.GameId, Mode = Queues.BotLabel(game.QueueId) ?? match.Mode, Teams = match.Teams.Select(Fill).ToArray() };
     }
 
     async Task LoadGuide(int champion, string? mode, int queue)
@@ -373,7 +336,7 @@ public partial class MainWindow : Window
     }
 
     string Details(Roster game, int id, string? detail) => string.Join(" · ", new[] { detail,
-        Draft.History?.PlayerStats(id, game.QueueId) }.Where(s => !string.IsNullOrEmpty(s)));
+        Draft.History?.Stats.PlayerStats(id, game.QueueId) }.Where(s => !string.IsNullOrEmpty(s)));
 
     async Task NameAugments(Result result)
     {
@@ -383,7 +346,7 @@ public partial class MainWindow : Window
             if (names.Count > 0 && ReferenceEquals(result, Official.DataContext))
                 Official.DataContext = result.NamedAugments(names);
         }
-        catch (Exception ex) when (AdviceView.Unavailable(ex)) { /* Keep the IDs from League. */ }
+        catch (Exception ex) when (Failure.Web(ex)) { /* Keep the IDs from League. */ }
     }
 
     async void SelectGame(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
@@ -439,7 +402,7 @@ public partial class MainWindow : Window
         toastTimer.Start();
     }
 
-    void ShowPendingSnapshot()
+    void ShowPendingSnapshot(long endedGame)
     {
         if (endedGame <= 0 || LiveTab.IsChecked != true ||
             RecapView.DataContext is not Recap recap || recap.Last.GameId != endedGame) return;
@@ -502,20 +465,20 @@ public partial class MainWindow : Window
         preview = demo;
         DataContext = match;
         overlay.Update(demo ? null : match);
-        bool loading = match == null && roster is { GameId: > 0, Teams.Length: > 0 };
+        bool loading = match == null && live.Roster is { GameId: > 0, Teams.Length: > 0 };
         Loading.Visibility = loading ? Visibility.Visible : Visibility.Collapsed;
         Waiting.Visibility = match == null && !loading ? Visibility.Visible : Visibility.Collapsed;
-        if (loading && roster is { } current)
+        if (loading && live.Roster is { } current)
         {
             object Side(string label, string color, int[] ids) => new
             {
-                Label = label, Color = color, Damage = Draft.History?.Estimate(ids, current.QueueId),
+                Label = label, Color = color, Damage = Draft.History?.Stats.Estimate(ids, current.QueueId),
                 Picks = ids.Select(id => new { Entry = Loadout.Champions.GetValueOrDefault(id), Info = Details(current, id, current.Details.GetValueOrDefault(id)) })
             };
             LoadingTeams.ItemsSource = current.Teams.Select((team, index) =>
                 Side(team.Label, index % 2 == 0 ? Palette.Hex("Accent.Blue") : Palette.Hex("Accent.Red"), team.Ids)).ToArray();
             if (current.Mine > 0 && LoadingAdvice.Header.Text == "")
-                _ = LoadingAdvice.Load(current.Mine, Meta.ModeFor(current.QueueId), "", stop.Token, current.QueueId);
+                _ = LoadingAdvice.Load(current.Mine, Queues.ModeFor(current.QueueId), "", stop.Token, current.QueueId);
         }
         bool arena = match?.Arena == true;
         ArenaBoard.Visibility = arena ? Visibility.Visible : Visibility.Collapsed;

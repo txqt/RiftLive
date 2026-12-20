@@ -56,7 +56,7 @@ public partial class DraftPane
             if (skinPicks.TryGetValue(latest.ChampionId, out var saved) && saved != latest.SelectedSkinId &&
                 options.FirstOrDefault(x => x.Id == saved) is { } wanted) await ApplySkin(s, wanted);
         }
-        catch (Exception ex) when (AdviceView.Unavailable(ex)) { }
+        catch (Exception ex) when (Failure.Web(ex)) { }
     }
 
     async Task<ImageSource?> Tile(LeagueClient api, CarouselSkin skin)

@@ -53,7 +53,7 @@ public static partial class Meta
     public static bool MatchesOtpRole(string html, int id, string role)
     {
         var body = Grab(html, @"<script type=""application/json"" [^>]*?/otp_players\?[^>]*>(.*?)</script>");
-        if (body == "" || Lane(role) == "") return false;
+        if (body == "" || Queues.Lane(role) == "") return false;
         using var envelope = JsonDocument.Parse(body);
         if (envelope.RootElement.ValueKind != JsonValueKind.Object || !envelope.RootElement.TryGetProperty("body", out var raw) ||
             raw.ValueKind != JsonValueKind.String) return false;
@@ -63,7 +63,7 @@ public static partial class Meta
                 row.ValueKind == JsonValueKind.Object && row.TryGetProperty("champion_id", out var champion) &&
                 champion.ValueKind == JsonValueKind.Number && champion.TryGetInt32(out int value) && value == id &&
                 row.TryGetProperty("individual_position", out var position) && position.ValueKind == JsonValueKind.String &&
-                Lane(position.GetString()) == Lane(role));
+                Queues.Lane(position.GetString()) == Queues.Lane(role));
     }
 
     static Standing[] MayhemTiers(string html)
@@ -82,7 +82,7 @@ public static partial class Meta
 
     public static async Task<string[]> ChampionStats(string topic, int id, string lane, CancellationToken token)
     {
-        string role = Lane(lane).ToUpperInvariant();
+        string role = Queues.Lane(lane).ToUpperInvariant();
         if (role == "") return [];
         var section = topic == "One tricks" ? "otp/" + role : topic.ToLowerInvariant() + "?role=" + role;
         var page = await Public($"champions/{Loadout.Champions[id].Id}/{section}", token, topic == "One tricks" ? id : 0, role);

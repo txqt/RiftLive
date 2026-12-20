@@ -249,6 +249,24 @@ static class DraftChecks
             LeagueClient.CorruptStorage(new IOException("", unchecked((int)0x80070571))) &&
             !LeagueClient.CorruptStorage(new FileNotFoundException()) &&
             !LeagueClient.CorruptStorage(new IOException("", unchecked((int)0x80070020))));
+        var failures = new (Exception Error, FailureKind Kind)[]
+        {
+            (new OperationCanceledException(), FailureKind.Cancelled),
+            (new ObjectDisposedException("client"), FailureKind.ClientGone),
+            (new HttpRequestException(), FailureKind.Unavailable),
+            (new JsonException(), FailureKind.Malformed),
+            (new FormatException(), FailureKind.Malformed),
+            (new System.Text.RegularExpressions.RegexMatchTimeoutException("html", "x", TimeSpan.FromSeconds(1)), FailureKind.Malformed),
+            (new IOException(), FailureKind.Storage),
+            (new UnauthorizedAccessException(), FailureKind.Storage),
+            (new InvalidOperationException(), FailureKind.Rejected),
+            (new ArgumentException(), FailureKind.Unexpected)
+        };
+        Check(failures.All(f => Failure.Kind(f.Error) == f.Kind));
+        Check(Failure.Expected(new HttpRequestException()) && !Failure.Expected(new ArgumentException()) &&
+            Failure.Missing(new ObjectDisposedException("client")) && !Failure.Missing(new InvalidOperationException()) &&
+            Failure.Web(new FormatException()) && !Failure.Web(new IOException()));
+        Console.WriteLine("Failure taxonomy: disposed client is not a rejection; web, missing and expected sets agree.");
         Console.WriteLine("Windows corruption errors 1392/1393 distinguished from absent or busy League files.");
         var imports = new AutoImport();
         var all = new ImportOptions(true, true, true);
@@ -268,7 +286,7 @@ static class DraftChecks
             Check(botDraft.Source == "ranked" && guide.CanImport && !guide.AutoEligible && guide.Source.Contains("Manual import only"));
             Check(Apply(botDraft, guide, all) == "" && Apply(botDraft, guide with { Queue = 0 }, all) == "");
         }
-        Check(Meta.ModeFor(4320) == "classic" && Meta.ModeFor(3140) == null && mock.Writes == 13 && !Directory.Exists(temp));
+        Check(Queues.ModeFor(4320) == "classic" && Queues.ModeFor(3140) == null && mock.Writes == 13 && !Directory.Exists(temp));
         Console.WriteLine("Co-op 870/880/890: Ranked source, manual only. Auto blocked including unspecified guide queue. Classic and Practice unchanged.");
         Check(Apply(locked, sample, new(false, false, false)) == "");
         Check(Apply(locked, sample with { Mode = "ranked" }, all) == "");

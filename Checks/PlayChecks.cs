@@ -111,6 +111,23 @@ static class PlayChecks
         Check(Button("SkipEnd").Visibility == Visibility.Collapsed);
         try { api.SkipEndGame("PreEndOfGame", default).GetAwaiter().GetResult(); throw new Exception("Expected stale phase error."); }
         catch (InvalidOperationException) { }
+        // The session alone: poll, stale answer, guarded action. No window involved.
+        var session = new LobbySession();
+        session.Poll(api, "Lobby", default).GetAwaiter().GetResult();
+        Check(session.Client == api && session.Current.Lobby != null && session.Current.Ready);
+        mock.Party = mock.Party with { PartyId = "later" };
+        var gate = new TaskCompletionSource();
+        mock.Gate = gate;
+        var stale = session.Poll(api, "Lobby", default);
+        session.Reset();
+        gate.SetResult();
+        stale.GetAwaiter().GetResult();
+        Check(session.Current.Lobby == null && session.Client == null);
+        mock.Gate = null;
+        session.Poll(api, "Lobby", default).GetAwaiter().GetResult();
+        var error = session.Run((client, shown) => client.LeaveLobby(shown, default)).GetAwaiter().GetResult();
+        Check(error == null && session.Current.Lobby == null && !session.Current.Ready);
+        Console.WriteLine("LobbySession: stale poll dropped after reset, action invalidates the lobby.");
         Console.WriteLine("Play modes, lobby, positions, matchmaking, end-of-game skip and stale-state checks passed.");
     }
 
@@ -120,8 +137,10 @@ static class PlayChecks
         public Lobby Party = new("party", new(420, true, false, false), new(5, true, "", ""), false);
         public List<string> Writes = [];
         public JsonElement Body;
+        public TaskCompletionSource? Gate;
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
+            if (Gate != null) await Gate.Task;
             var path = request.RequestUri.AbsolutePath;
             if (request.Method != HttpMethod.Get)
             {

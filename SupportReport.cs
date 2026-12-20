@@ -33,7 +33,7 @@ public sealed class SupportReport(LeagueClient api)
             var timeline = await api.Read<Timeline>($"lol-match-history/v1/game-timelines/{result.Game.GameId}", token);
             return Describe(result, (timeline.Frames ?? []).SelectMany(f => f?.Events ?? []));
         }
-        catch (Exception ex) when (History.Missing(ex) && !token.IsCancellationRequested)
+        catch (Exception ex) when (Failure.Missing(ex) && !token.IsCancellationRequested)
         {
             return Describe(result, []);
         }

@@ -18,7 +18,7 @@ public record Rank(string QueueType, string Tier, [property: JsonPropertyName("r
 public record RecentGame(string Champion, bool Won, int QueueId, DateTimeOffset Played, long Seconds,
     Scores Stats, int Gold, Participant[] Players)
 {
-    public string Queue => Meta.QueueLabel(QueueId);
+    public string Queue => Queues.QueueLabel(QueueId);
     public ImageSource? Portrait => Portraits.Get(null, Champion);
     public string Initial => Champion[..1];
     public string Result => Won ? Lang.T("Post.Victory") : Lang.T("Post.Defeat");
@@ -151,7 +151,7 @@ public class RiotApi(HttpClient client)
                     || info.GameDuration < 0 || info.GameStartTimestamp is < 0 or > 253402300799999)
                     throw new JsonException();
                 var players = info.Participants.OfType<Participant>();
-                if (info.GameMode == "CHERRY" || Meta.ModeFor(info.QueueId) == "arena")
+                if (info.GameMode == "CHERRY" || Queues.ModeFor(info.QueueId) == "arena")
                     players = players.Select(p => p with { TeamId = 0 }).OrderBy(p => p.PlayerSubteamId);
                 else players = players.OrderBy(p => p.TeamId);
                 games.Add(new(player.ChampionName, player.Win, info.QueueId, DateTimeOffset.FromUnixTimeMilliseconds(info.GameStartTimestamp),

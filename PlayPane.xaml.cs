@@ -41,18 +41,12 @@ public partial class PlayPane : UserControl
         };
     }
 
-    LeagueClient? client;
+    readonly LobbySession session = new();
     CancellationToken stop;
-    string phase = "";
-    Lobby? lobby;
-    PlayQueue[] queues = [];
-    DateTime refreshAt;
-    bool ready, loading, busy;
-    int revision;
+    // The queue list the UI currently shows, so a poll that returns the same list does not rebuild it.
+    PlayQueue[] shownQueues = [];
     // Rebuilt only when the party changes, so the buttons do not flicker on every poll.
     string membersKey = "";
-    // The lobby JSON carries no player names, so each id is resolved once per session.
-    readonly Dictionary<long, string> names = [];
 
     record MemberRow(long SummonerId, string Name, Visibility Manage);
 
@@ -60,7 +54,7 @@ public partial class PlayPane : UserControl
     {
         InitializeComponent();
         // Re-runs the labels when the language changes; it reads only fields.
-        Lang.Changed += () => { FillPositions(); if (queues.Length > 0) ShowModes(queues, true); else GroupName.Text = Lang.T("Play.NoModes"); Update(); };
+        Lang.Changed += () => { FillPositions(); if (session.Current.Queues.Length > 0) ShowModes(session.Current.Queues, true); else GroupName.Text = Lang.T("Play.NoModes"); Update(); };
         FillPositions();
         Groups.SelectionChanged += (_, _) =>
         {
@@ -88,92 +82,43 @@ public partial class PlayPane : UserControl
 
     void ShowModes(PlayQueue[] modes, bool force = false)
     {
-        if (!force && queues.SequenceEqual(modes)) return;
+        if (!force && shownQueues.SequenceEqual(modes)) return;
+        shownQueues = modes;
         var selected = (Modes.SelectedItem as PlayQueue)?.Id;
-        queues = modes;
-        var groups = queues.GroupBy(q => q.Group).OrderBy(g => Array.IndexOf(GroupOrder, g.Key))
+        var groups = modes.GroupBy(q => q.Group).OrderBy(g => Array.IndexOf(GroupOrder, g.Key))
             .Select(g => new Group(g.Key, g.ToArray())).ToArray();
         Groups.ItemsSource = groups;
         Groups.SelectedItem = groups.FirstOrDefault(g => g.Modes.Any(q => q.Id == selected)) ?? groups.FirstOrDefault();
-        if (queues.FirstOrDefault(q => q.Id == selected) is { } previous) Modes.SelectedItem = previous;
+        if (modes.FirstOrDefault(q => q.Id == selected) is { } previous) Modes.SelectedItem = previous;
     }
 
     public void Reset()
     {
-        revision++;
-        client = null;
-        phase = "";
-        ready = false;
-        lobby = null;
+        session.Reset();
         membersKey = "";
-        names.Clear();
         Feedback.Text = "";
-        ShowModes(Examples);
+        ShowModes(Examples, true);
         Update();
     }
 
     public async Task Poll(LeagueClient? api, string current, CancellationToken token)
     {
-        if (api == null) { if (client != null) Reset(); return; }
-        if (api != client || current != phase)
+        stop = token;
+        if (api == null) { if (session.Client != null) Reset(); return; }
+        bool fresh = session.Client != api || session.Current.Phase != current;
+        var before = session.Current.Lobby;
+        await session.Poll(api, current, token);
+        var after = session.Current;
+        if (after.Queues.Length > 0) ShowModes(after.Queues);
+        if (after.Lobby?.LocalMember != before?.LocalMember || after.Lobby?.PartyId != before?.PartyId || after.Lobby?.GameConfig != before?.GameConfig)
         {
-            revision++;
-            if (api != client) refreshAt = default;
-            client = api;
-            phase = current;
-            stop = token;
-            ready = false;
-            lobby = null;
-            Feedback.Text = "";
-            Update();
+            First.SelectedValue = after.Lobby?.LocalMember.FirstPositionPreference;
+            Second.SelectedValue = after.Lobby?.LocalMember.SecondPositionPreference;
         }
-        if (loading || busy || current is not ("None" or "Lobby" or "Matchmaking")) return;
-        if (current == "None" && ready && DateTime.UtcNow < refreshAt) return;
-        var version = revision;
-        loading = true;
-        try
-        {
-            if (DateTime.UtcNow >= refreshAt)
-            {
-                var modes = await api.Queues(token);
-                if (revision != version) return;
-                ShowModes(modes);
-                refreshAt = DateTime.UtcNow.AddSeconds(modes.Length == 0 ? 5 : 60);
-            }
-            var party = current == "None" ? null : await api.CurrentLobby(token);
-            if (revision != version) return;
-            if (party != null) party = await Named(api, party, token);
-            if (revision != version) return;
-            if (party?.LocalMember != lobby?.LocalMember || party?.PartyId != lobby?.PartyId || party?.GameConfig != lobby?.GameConfig)
-            {
-                First.SelectedValue = party?.LocalMember.FirstPositionPreference;
-                Second.SelectedValue = party?.LocalMember.SecondPositionPreference;
-            }
-            lobby = party;
-            if (Feedback.Text == PollError) Feedback.Text = "";
-            ready = true;
-        }
-        catch (Exception ex) when (ex is HttpRequestException or JsonException or OperationCanceledException or InvalidOperationException)
-        {
-            if (revision != version) return;
-            ready = false;
-            lobby = null;
-            Feedback.Text = PollError;
-        }
-        finally { loading = false; Update(); }
-    }
-
-    static string PollError => Lang.T("Play.PollError");
-
-    async Task<Lobby> Named(LeagueClient api, Lobby shown, CancellationToken token)
-    {
-        foreach (var id in shown.Members.Where(m => string.IsNullOrWhiteSpace(m.SummonerName)).Select(m => m.SummonerId).Distinct())
-        {
-            if (names.ContainsKey(id)) continue;
-            try { names[id] = await api.RiotId(id, token) ?? ""; }
-            catch (Exception ex) when (ex is HttpRequestException or JsonException or OperationCanceledException or InvalidOperationException) { names[id] = ""; }
-        }
-        return shown.WithNames(names);
+        if (fresh) Feedback.Text = "";
+        else if (after.Error != null) Feedback.Text = after.Error;
+        else if (Feedback.Text == LobbySession.PollError) Feedback.Text = "";
+        Update();
     }
 
     // Rebuilt on language change; the chosen positions are kept by role id.
@@ -192,20 +137,22 @@ public partial class PlayPane : UserControl
 
     void Update()
     {
-        bool enabled = ready && !busy && !stop.IsCancellationRequested;
-        bool inLobby = enabled && phase == "Lobby" && lobby != null;
-        bool searching = phase == "Matchmaking";
+        var state = session.Current;
+        var lobby = state.Lobby;
+        bool enabled = state.Ready && !state.Busy && !stop.IsCancellationRequested;
+        bool inLobby = enabled && state.Phase == "Lobby" && lobby != null;
+        bool searching = state.Phase == "Matchmaking";
         var first = First.SelectedValue as string;
         var second = Second.SelectedValue as string;
         bool changed = lobby?.Positions == true && (first != lobby.LocalMember.FirstPositionPreference || second != lobby.LocalMember.SecondPositionPreference);
-        Connection.Text = client == null ? Lang.T("Play.Offline") : Lang.T("Play.Connected");
-        State.Text = phase switch
+        Connection.Text = session.Client == null ? Lang.T("Play.Offline") : Lang.T("Play.Connected");
+        State.Text = state.Phase switch
         {
             "Matchmaking" => Lang.T("Play.PhaseSearching"), "ReadyCheck" => Lang.T("Play.PhaseFound"), "ChampSelect" => Lang.T("Play.PhaseChampSelect"),
-            "InProgress" => Lang.T("Play.PhaseInGame"), "Lobby" => Lang.T("Play.PhaseInLobby"), "None" or "" => Lang.T("Play.PhaseNoLobby"), _ => phase
+            "InProgress" => Lang.T("Play.PhaseInGame"), "Lobby" => Lang.T("Play.PhaseInLobby"), "None" or "" => Lang.T("Play.PhaseNoLobby"), _ => state.Phase
         };
-        LobbyName.Text = lobby == null ? Lang.T("Play.CurrentLobby") : queues.FirstOrDefault(q => q.Id == lobby.GameConfig.QueueId)?.Label ?? Lang.T("Play.Queue", lobby.GameConfig.QueueId);
-        Create.IsEnabled = enabled && phase == "None" && Modes.SelectedItem is PlayQueue { Available: true };
+        LobbyName.Text = lobby == null ? Lang.T("Play.CurrentLobby") : state.Queues.FirstOrDefault(q => q.Id == lobby.GameConfig.QueueId)?.Label ?? Lang.T("Play.Queue", lobby.GameConfig.QueueId);
+        Create.IsEnabled = enabled && state.Phase == "None" && Modes.SelectedItem is PlayQueue { Available: true };
         Leave.IsEnabled = inLobby;
         Roles.Visibility = lobby?.Positions == true && !searching ? Visibility.Visible : Visibility.Collapsed;
         Roles.IsEnabled = inLobby;
@@ -215,9 +162,9 @@ public partial class PlayPane : UserControl
         Cancel.Visibility = searching ? Visibility.Visible : Visibility.Collapsed;
         Cancel.IsEnabled = enabled && searching && lobby?.LocalMember.IsLeader == true;
         // The post-game screens have no lobby to read, so this button does not wait for `ready`.
-        bool ending = phase is "WaitingForStats" or "PreEndOfGame" or "EndOfGame";
+        bool ending = state.Phase is "WaitingForStats" or "PreEndOfGame" or "EndOfGame";
         SkipEnd.Visibility = ending ? Visibility.Visible : Visibility.Collapsed;
-        SkipEnd.IsEnabled = ending && client != null && !busy && !stop.IsCancellationRequested;
+        SkipEnd.IsEnabled = ending && session.Client != null && !state.Busy && !stop.IsCancellationRequested;
         MemberSection.Visibility = inLobby ? Visibility.Visible : Visibility.Collapsed;
         Invite.IsEnabled = InviteName.IsEnabled = InviteTag.IsEnabled = inLobby && lobby?.IsLeader == true;
         var key = lobby == null ? "" : $"{lobby.PartyId}|{lobby.IsLeader}|{string.Join(",", lobby.Members.Select(m => $"{m.SummonerId}:{m.Name}:{m.IsLeader}"))}";
@@ -228,12 +175,12 @@ public partial class PlayPane : UserControl
                 (member.IsLeader ? "★  " : "") + member.Name,
                 lobby.IsLeader && member.SummonerId != lobby.LocalMember.SummonerId ? Visibility.Visible : Visibility.Collapsed)).ToArray();
         }
-        Hint.Text = phase switch
+        Hint.Text = state.Phase switch
         {
-            _ when client == null => Lang.T("Play.HintOpenClient"),
-            _ when busy => Lang.T("Play.HintBusy"),
+            _ when session.Client == null => Lang.T("Play.HintOpenClient"),
+            _ when state.Busy => Lang.T("Play.HintBusy"),
             not ("None" or "Lobby" or "Matchmaking") => Lang.T("Play.HintUnavailable"),
-            _ when !ready => Lang.T("Play.HintUpdating"),
+            _ when !state.Ready => Lang.T("Play.HintUpdating"),
             "None" => Lang.T("Play.HintChooseMode"),
             "Matchmaking" => Lang.T("Play.HintSearching"),
             _ when changed => Lang.T("Play.HintPositions"),
@@ -246,54 +193,36 @@ public partial class PlayPane : UserControl
 
     async void Act(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { IsEnabled: true } || client is not { } api || !ready || busy || stop.IsCancellationRequested) return;
-        var version = ++revision;
-        busy = true;
+        if (sender is not Button { IsEnabled: true } || !session.Current.Ready || session.Current.Busy || stop.IsCancellationRequested) return;
         Feedback.Text = "";
         Update();
-        try
+        string? error = null;
+        if (sender == Create && Modes.SelectedItem is PlayQueue mode)
+            error = await session.Run(api => api.CreateLobby(mode.Id, stop));
+        else if (sender == Leave) error = await session.Run((api, shown) => api.LeaveLobby(shown, stop));
+        else if (sender == Find) error = await session.Run((api, shown) => api.FindMatch(shown, stop));
+        else if (sender == Cancel) error = await session.Run((api, shown) => api.CancelSearch(shown, stop));
+        else if (sender == Invite)
         {
-            if (sender == Create && Modes.SelectedItem is PlayQueue mode) await api.CreateLobby(mode.Id, stop);
-            else if (lobby is { } shown)
-            {
-                if (sender == Leave) await api.LeaveLobby(shown, stop);
-                else if (sender == Find) await api.FindMatch(shown, stop);
-                else if (sender == Cancel) await api.CancelSearch(shown, stop);
-                else if (sender == Invite)
-                {
-                    var tag = InviteTag.Text.Trim();
-                    await api.Invite(shown, tag.Length == 0 ? InviteName.Text : $"{InviteName.Text.Trim()}#{tag}", stop);
-                    InviteName.Text = InviteTag.Text = "";
-                }
-                else if (sender == Apply && First.SelectedValue is string first && Second.SelectedValue is string second)
-                    await api.SetPositions(shown, first, second, stop);
-            }
+            var tag = InviteTag.Text.Trim();
+            error = await session.Run((api, shown) => api.Invite(shown, tag.Length == 0 ? InviteName.Text : $"{InviteName.Text.Trim()}#{tag}", stop));
+            if (error == null) InviteName.Text = InviteTag.Text = "";
         }
-        catch (Exception ex) when (ex is HttpRequestException or JsonException or OperationCanceledException or InvalidOperationException)
-        {
-            if (version == revision)
-            {
-                Feedback.Text = ex is InvalidOperationException and not ObjectDisposedException ? ex.Message : Lang.T("Play.ActionNotConfirmed");
-                refreshAt = default;
-            }
-        }
-        finally { busy = ready = false; Update(); }
+        else if (sender == Apply && First.SelectedValue is string first && Second.SelectedValue is string second)
+            error = await session.Run((api, shown) => api.SetPositions(shown, first, second, stop));
+        if (error != null) Feedback.Text = error;
+        Update();
     }
 
     async void SkipEndGame(object sender, RoutedEventArgs e)
     {
-        if (client is not { } api || busy || stop.IsCancellationRequested) return;
-        var version = ++revision;
-        busy = true;
+        if (session.Client == null || session.Current.Busy || stop.IsCancellationRequested) return;
+        var phase = session.Current.Phase;
         Feedback.Text = "";
         Update();
-        try { await api.SkipEndGame(phase, stop); }
-        catch (Exception ex) when (ex is HttpRequestException or JsonException or OperationCanceledException or InvalidOperationException)
-        {
-            if (version == revision)
-                Feedback.Text = ex is InvalidOperationException and not ObjectDisposedException ? ex.Message : Lang.T("Play.ActionNotConfirmed");
-        }
-        finally { busy = false; Update(); }
+        var error = await session.Run(api => api.SkipEndGame(phase, stop));
+        if (error != null) Feedback.Text = error;
+        Update();
     }
 
     async void KickMember(object sender, RoutedEventArgs e) => await Manage(sender, (api, shown, member) => api.Kick(shown, member.SummonerId, stop));
@@ -302,23 +231,11 @@ public partial class PlayPane : UserControl
 
     async Task Manage(object sender, Func<LeagueClient, Lobby, MemberRow, Task> action)
     {
-        if (busy || sender is not FrameworkElement { Tag: MemberRow member } || lobby is not { } shown ||
-            client is not { } api || stop.IsCancellationRequested) return;
-        var version = ++revision;
-        busy = true;
+        if (sender is not FrameworkElement { Tag: MemberRow member } || session.Current.Busy || stop.IsCancellationRequested) return;
         Feedback.Text = "";
         Update();
-        try { await action(api, shown, member); }
-        catch (Exception ex) when (ex is HttpRequestException or JsonException or OperationCanceledException or InvalidOperationException)
-        {
-            if (version == revision)
-                Feedback.Text = ex is InvalidOperationException and not ObjectDisposedException ? ex.Message : Lang.T("Play.ActionNotConfirmed");
-        }
-        finally
-        {
-            if (version == revision) { lobby = null; membersKey = ""; }
-            busy = false;
-            Update();
-        }
+        var error = await session.Run((api, shown) => action(api, shown, member));
+        if (error != null) Feedback.Text = error;
+        Update();
     }
 }

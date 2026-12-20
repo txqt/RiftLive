@@ -170,6 +170,8 @@ public static class AugmentReader
     {
         // One entry per window size and card count: the same layout comes back next match instead of being relearned.
         readonly Dictionary<string, Rect[]> known = [];
+        // Layouts already tried since the last calibration change, so Alternate never ping-pongs between two of them.
+        readonly HashSet<string> tried = [];
         Rect[] strips = [];
         long last = long.MinValue;
 
@@ -186,6 +188,7 @@ public static class AugmentReader
         {
             var prefix = $"{bandWidth}x{bandHeight}x";
             strips = known.FirstOrDefault(pair => count > 0 ? pair.Key == Key(bandWidth, bandHeight, count) : pair.Key.StartsWith(prefix)).Value ?? [];
+            tried.Clear();
             last = long.MinValue;
             return Calibrated;
         }
@@ -194,7 +197,8 @@ public static class AugmentReader
         public bool Alternate(int bandWidth, int bandHeight)
         {
             var prefix = $"{bandWidth}x{bandHeight}x";
-            var other = known.FirstOrDefault(pair => pair.Key.StartsWith(prefix) && !pair.Value.SequenceEqual(strips));
+            tried.Add(Signature(strips));
+            var other = known.FirstOrDefault(pair => pair.Key.StartsWith(prefix) && !tried.Contains(Signature(pair.Value)));
             if (other.Value == null) return false;
             strips = other.Value;
             last = long.MinValue;
@@ -211,6 +215,7 @@ public static class AugmentReader
                     bandWidth, bandHeight);
             }).Where(strip => strip.Width >= 8 && strip.Height >= 8).ToArray();
             if (Calibrated) known[Key(bandWidth, bandHeight, strips.Length)] = strips;
+            tried.Clear();
             last = long.MinValue;
             return Calibrated;
         }
@@ -229,8 +234,11 @@ public static class AugmentReader
         public void Clear()
         {
             strips = [];
+            tried.Clear();
             last = long.MinValue;
         }
+
+        static string Signature(Rect[] value) => string.Join(";", value.Select(rect => $"{rect.X:0.##},{rect.Y:0.##},{rect.Width:0.##},{rect.Height:0.##}"));
 
         public void Save(string path)
         {

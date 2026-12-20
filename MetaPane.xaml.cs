@@ -51,7 +51,7 @@ public partial class MetaPane : UserControl
             Status.Text = Lang.T("Meta.SearchByName", rows[0].Grade.StartsWith("T") ? "OP.GG" : "Blitz.gg");
             Filter();
         }
-        catch (Exception ex) when (AdviceView.Unavailable(ex))
+        catch (Exception ex) when (Failure.Web(ex))
         {
             if (IsVisible && mode == SelectedMode) Status.Text = Lang.T("Meta.RankingsUnavailable");
         }
@@ -131,7 +131,7 @@ public partial class MetaPane : UserControl
                     Lang.T("Meta.LiveHowTo") + "\n\n" +
                     (games.Length == 0 ? Lang.T("Meta.NoLiveGames") : string.Join("\n\n", games));
             }
-            catch (Exception ex) when (AdviceView.Unavailable(ex))
+            catch (Exception ex) when (Failure.Web(ex))
             {
                 if (pending == query) Details.Text = Lang.T("Meta.LiveUnavailable");
             }
@@ -156,11 +156,11 @@ public partial class MetaPane : UserControl
             var lines = title == "VN ladder" ? await Meta.Ladder(pending.Token) :
                 await Meta.ChampionStats(title, row.Id, row.Lane, pending.Token);
             if (pending != query) return;
-            Details.Text = (title == "VN ladder" ? Lang.T("Meta.LadderHeader") : "Blitz.gg   /   " + row.Champion.Name + " · " + Meta.LaneLabel(row.Lane) + " · " + label)
+            Details.Text = (title == "VN ladder" ? Lang.T("Meta.LadderHeader") : "Blitz.gg   /   " + row.Champion.Name + " · " + Queues.LaneLabel(row.Lane) + " · " + label)
                 + "\n\n" +
                 (lines.Length == 0 ? Lang.T("Meta.NoSamples") : string.Join("\n", lines));
         }
-        catch (Exception ex) when (AdviceView.Unavailable(ex))
+        catch (Exception ex) when (Failure.Web(ex))
         {
             if (pending == query) Details.Text = Lang.T("Meta.DataUnavailable");
         }

@@ -42,7 +42,7 @@ public class AutoImport
     public async Task<string> Apply(LeagueClient api, DraftSession shown, Advice data, ImportOptions options,
         string? folder, CancellationToken token, Recommendation[]? pros = null)
     {
-        if (Meta.BotRift(shown.QueueId) || !options.Any || !shown.Active || !shown.Locked || shown.Me?.ChampionId != data.Id ||
+        if (Queues.BotRift(shown.QueueId) || !options.Any || !shown.Active || !shown.Locked || shown.Me?.ChampionId != data.Id ||
             shown.Source != data.Mode || (data.Queue != 0 && data.Queue != shown.QueueId) || !data.AutoEligible || !attempted.Add((shown.GameId, data.Id))) return "";
         var report = new List<string>();
         var build = data.Build;

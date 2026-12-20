@@ -31,8 +31,8 @@ public record DraftSession(long GameId, int LocalPlayerCellId, DraftPlayer[] MyT
     public bool Locked => Me?.ChampionId > 0 && (Timer.Phase == "FINALIZATION" ||
         Actions.SelectMany(g => g).Any(a => a.ActorCellId == LocalPlayerCellId && a.Type == "pick" && a.Completed));
     public bool Choosing => Subset && !Locked;
-    public string Mode => Meta.BotLabel(QueueId) ?? (Source == null ? Lang.T("Play.PhaseChampSelect") : Meta.Label(Source));
-    public string? Source => Meta.ModeFor(QueueId);
+    public string Mode => Queues.BotLabel(QueueId) ?? (Source == null ? Lang.T("Play.PhaseChampSelect") : Queues.Label(Source));
+    public string? Source => Queues.ModeFor(QueueId);
     public bool OnBench(int id) => BenchEnabled && Locked && id > 0 && BenchChampions?.Any(b => b.ChampionId == id) == true;
     public Trade? Contract(int cell) => Locked && cell != LocalPlayerCellId && MyTeam.Any(p => p.CellId == cell && p.ChampionId > 0)
         ? Trades?.FirstOrDefault(t => t.CellId == cell && t.Id >= 0) : null;

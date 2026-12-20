@@ -12,7 +12,7 @@ public record Standing(int Id, string Lane, int Tier, int Rank, double? Win, dou
     public string Provider { get; init; } = "OP.GG";
     public string Grade { get; init; } = "T" + Tier;
     public string Title => $"#{Rank}   {Champion.Name}  ·  {Grade}";
-    public string Detail => string.Join("   ", new[] { Meta.LaneLabel(Lane), Win is double w ? Lang.T("Meta.Wins", w.ToString("0.0")) : null,
+    public string Detail => string.Join("   ", new[] { Queues.LaneLabel(Lane), Win is double w ? Lang.T("Meta.Wins", w.ToString("0.0")) : null,
         Pick is double p ? Lang.T("Meta.Picks", p.ToString("0.0")) : null }.Where(x => !string.IsNullOrEmpty(x)));
 }
 
@@ -36,7 +36,7 @@ public record Recommendation(string Kind, string[] Items, int[] Spells, string S
 public record Advice(int Id, string Mode, string Patch, Recommendation[] Rows, int[] Perks, string[] Augments)
 {
     public string Lane { get; init; } = "";
-    public bool AutoEligible => !Meta.BotRift(Queue) && CanImport;
+    public bool AutoEligible => !Queues.BotRift(Queue) && CanImport;
     public bool CanImport => Patch.Length > 0 && Mode switch
     {
         "ranked" => true,
@@ -46,9 +46,9 @@ public record Advice(int Id, string Mode, string Patch, Recommendation[] Rows, i
     };
     public string Provider { get; init; } = "OP.GG";
     public int Queue { get; init; }
-    public string Source => $"{Provider}  ·  {Meta.Label(Mode)}  ·  {Patch}" + (Queue switch
+    public string Source => $"{Provider}  ·  {Queues.Label(Mode)}  ·  {Patch}" + (Queue switch
     {
-        _ when Meta.BotRift(Queue) => Lang.T("Meta.CoopSource"),
+        _ when Queues.BotRift(Queue) => Lang.T("Meta.CoopSource"),
         480 => Lang.T("Meta.SwiftplaySource"),
         710 => Lang.T("Meta.Ranked5Source"),
         1750 => Lang.T("Meta.ArenaSource"),
@@ -92,50 +92,13 @@ public static partial class Meta
     }
     static readonly ConcurrentDictionary<string, (DateTime Until, Standing[] Data)> Rankings = [];
     static readonly ConcurrentDictionary<string, (DateTime Until, Advice Data)> Guides = [];
-    public static string Label(string mode) => mode switch { "aram-mayhem" => Lang.T("Mode.AramMayhem"), "aram" => Lang.T("Mode.Aram"), "arena" => Lang.T("Mode.Arena"), "classic" => Lang.T("Mode.Classic"), "urf" => Lang.T("Mode.Urf"), "aram-mayhem-classic" => Lang.T("Mode.MayhemClassic"), _ => Lang.T("Mode.Ranked") };
-    public static string? BotLabel(int queue) => queue switch
-    {
-        870 => Lang.T("Meta.BotIntro"),
-        880 => Lang.T("Meta.BotBeginner"),
-        890 => Lang.T("Meta.BotIntermediate"),
-        _ => null
-    };
-    public static bool BotRift(int queue) => BotLabel(queue) != null;
-    // One queue-name source for the live match, profile history and post-game rows.
-    public static string QueueLabel(int queue, string? fallback = null) => BotLabel(queue) ?? queue switch
-    {
-        420 => Lang.T("Mode.SoloDuo"), 440 => Lang.T("Mode.Flex"), 400 => Lang.T("Mode.NormalDraft"),
-        450 => Lang.T("Mode.Aram"), 2400 => Lang.T("Mode.AramMayhem"), 480 => Lang.T("Mode.Swiftplay"),
-        490 => Lang.T("Mode.Quickplay"), 710 => Lang.T("Mode.Ranked5"), 1700 or 1710 or 1740 or 1750 => Lang.T("Mode.Arena"),
-        4310 => Lang.T("Mode.Classic"), _ => fallback ?? Lang.T("Match.Match")
-    };
-    public static string? ModeFor(int queue) => queue switch
-    {
-        _ when BotRift(queue) => "ranked",
-        2400 or 2410 or 3270 => "aram-mayhem", 450 or 3220 => "aram",
-        400 or 420 or 430 or 440 or 480 or 490 or 710 => "ranked", 1700 or 1710 or 1740 or 1750 => "arena",
-        3260 or 3262 or 4310 or 4320 => "classic", 2450 or 3280 => "aram-mayhem-classic",
-        900 or 1900 or 740 or 741 => "urf", _ => null
-    };
-    // Lane tokens stay canonical for lookups; only the display is translated.
-    public static string LaneLabel(string lane) => Lane(lane) switch
-    {
-        "top" => Lang.T("Play.Top"), "jungle" => Lang.T("Play.Jungle"), "mid" => Lang.T("Play.Mid"),
-        "adc" => Lang.T("Play.Bot"), "support" => Lang.T("Play.Support"), _ => lane
-    };
-
-    public static string Lane(string? position) => position?.ToLowerInvariant() switch
-    {
-        "top" => "top", "middle" or "mid" => "mid", "jungle" => "jungle", "bottom" or "adc" => "adc",
-        "utility" or "support" => "support", _ => ""
-    };
     static string Key(int id) => Loadout.Champions[id].Id.ToLowerInvariant();
     static string Base(string mode) => mode switch { "ranked" or "classic" => "champions", "aram" or "aram-mayhem" or "arena" or "urf" or "aram-mayhem-classic" => "modes/" + mode,
         _ => throw new ArgumentOutOfRangeException(nameof(mode)) };
     public static string PathFor(int id, string mode, string lane) => $"{Base(mode)}/{Key(id)}/build" +
-        (mode == "classic" ? "?type=classic" : mode == "ranked" && Lane(lane) != "" ? "/" + Lane(lane) : "");
+        (mode == "classic" ? "?type=classic" : mode == "ranked" && Queues.Lane(lane) != "" ? "/" + Queues.Lane(lane) : "");
     // Stats for one champion in one mode must never answer for another mode.
-    public static string CacheKey(int id, string mode, string lane) => $"{mode}|{Key(id)}|{Lane(lane)}";
+    public static string CacheKey(int id, string mode, string lane) => $"{mode}|{Key(id)}|{Queues.Lane(lane)}";
     static async Task<string> Page(string path, CancellationToken token, bool pro = false)
     {
         var url = (pro ? "https://esports.op.gg/" : "https://op.gg/lol/") + path;
@@ -163,7 +126,7 @@ public static partial class Meta
         {
             if (!byKey.TryGetValue(m.Groups[1].Value, out int id)) continue;
             string Field(string key) => Grab(m.Value, $"\"{key}\":\"?([.0-9A-Z_]+)");
-            string lane = Lane(Field("positionName"));
+            string lane = Queues.Lane(Field("positionName"));
             if ((mode is "ranked" or "classic") != (lane != "")) continue;
             int rank = Number(Field("rank"));
             if (rank <= 0 || !int.TryParse(Field("tier"), out int tier)) continue;
@@ -179,7 +142,7 @@ public static partial class Meta
         if (mode != "aram-mayhem") return await fetch(false);
         bool blitzFirst = !preferOpgg;
         try { return await fetch(blitzFirst); }
-        catch (Exception ex) when (AdviceView.Unavailable(ex) && !token.IsCancellationRequested)
+        catch (Exception ex) when (Failure.Web(ex) && !token.IsCancellationRequested)
         {
             return await fetch(!blitzFirst);
         }
@@ -260,8 +223,8 @@ public static partial class Meta
         return new(id, mode, Grab(html, "<title>[^<]+?Patch ([0-9.]+)"), rows.ToArray(), perks.Length == 9 ? perks : [], augments);
     }
 
-    static bool SelectedLane(string page, string lane) => Lane(lane) != "" &&
-        page.Contains($"\"position\":\"{Lane(lane)}\",\"version\":\"");
+    static bool SelectedLane(string page, string lane) => Queues.Lane(lane) != "" &&
+        page.Contains($"\"position\":\"{Queues.Lane(lane)}\",\"version\":\"");
 
     public static async Task<Advice> Get(int id, string mode, string lane, CancellationToken token)
     {
@@ -269,9 +232,9 @@ public static partial class Meta
         var key = CacheKey(id, mode, lane);
         if (Guides.TryGetValue(key, out var old) && old.Until > DateTime.UtcNow) return old.Data;
         var page = await Page(path, token);
-        if (mode == "ranked" && Lane(lane) != "" && !SelectedLane(page, lane)) throw new FormatException();
+        if (mode == "ranked" && Queues.Lane(lane) != "" && !SelectedLane(page, lane)) throw new FormatException();
         var data = await Task.Run(() => Parse(page, id, mode), token);
-        data = data with { Lane = Lane(lane) };
+        data = data with { Lane = Queues.Lane(lane) };
         Guides[key] = (DateTime.UtcNow.AddMinutes(20), data);
         return data;
     }
@@ -289,7 +252,7 @@ public static partial class Meta
         {
             if (Number(Grab(m.Value, @"""championId"":(\d+)")) != id) continue;
             var items = m.Groups[4].Value.Split(',').Where(x => Number(x) > 0).ToArray();
-            var lane = Lane(Grab(m.Value, @"""position"":""([A-Z]+)"));
+            var lane = Queues.Lane(Grab(m.Value, @"""position"":""([A-Z]+)"));
             int enemy = Number(Grab(m.Groups[5].Value, @"""championId"":(\d+)"));
             var spells = Grab(m.Value, @"""spells"":\[([\d,]+)\]").Split(',').Select(Number).Where(Loadout.Spells.ContainsKey).Distinct().ToArray();
             string keystone = Grab(m.Value, @"""keystoneId"":(\d+)");

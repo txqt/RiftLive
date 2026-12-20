@@ -169,7 +169,7 @@ class Program
             var league = new LeagueClient(session);
             var roster = new Roster();
             roster.Load(league, [], default).GetAwaiter().GetResult();
-            if (!Meta.BotRift(roster.QueueId) || roster.Mine <= 0) { Console.WriteLine("No active Co-op game."); return; }
+            if (!Queues.BotRift(roster.QueueId) || roster.Mine <= 0) { Console.WriteLine("No active Co-op game."); return; }
             var guideData = Meta.Get(roster.Mine, "ranked", "", default).GetAwaiter().GetResult() with { Queue = roster.QueueId };
             Check(!guideData.AutoEligible && guideData.CanImport);
             Console.WriteLine($"{DateTimeOffset.Now:O} Champion {guideData.Id}, {guideData.Source}");
@@ -235,7 +235,7 @@ class Program
                         return;
                     }
                 }
-                catch (Exception ex) when (History.Missing(ex)) { }
+                catch (Exception ex) when (Failure.Missing(ex)) { }
                 if (tracking.Observe(sample) is Recap observedEnd)
                 {
                     Console.WriteLine($"{DateTimeOffset.Now:O} Feed lost, not an official result · {observedEnd.Last.Clock} · {observedEnd.Last.Me.Stats.Line} · CS {observedEnd.Last.Me.Stats.CreepScore} · {observedEnd.Summary}");
@@ -263,7 +263,7 @@ class Program
                     {
                         var frame = league.Session(default).GetAwaiter().GetResult();
                         line += $" · queue {frame.QueueId} · champion {frame.Me?.ChampionId} locked {frame.Locked} spells {frame.Me?.Spell1Id}/{frame.Me?.Spell2Id}";
-                        if (Meta.BotRift(frame.QueueId) && frame.Locked)
+                        if (Queues.BotRift(frame.QueueId) && frame.Locked)
                         {
                             using var page = JsonDocument.Parse(session.GetStringAsync("lol-perks/v1/currentpage").GetAwaiter().GetResult());
                             var rootPage = page.RootElement;
@@ -275,7 +275,7 @@ class Program
                     previous = line;
                     if (state == "InProgress") return;
                 }
-                catch (Exception ex) when (History.Missing(ex) || ex is KeyNotFoundException)
+                catch (Exception ex) when (Failure.Missing(ex) || ex is KeyNotFoundException)
                 {
                     if (previous != "missing") Console.WriteLine($"{DateTimeOffset.Now:O} Read unavailable: {ex.GetType().Name}");
                     previous = "missing";
@@ -292,7 +292,7 @@ class Program
             var roster = new Roster();
             roster.Load(league, [], default).GetAwaiter().GetResult();
             bool bots = args.Contains("--bot-end");
-            Check((bots ? Meta.BotRift(roster.QueueId) : roster.QueueId == 3140) && roster.GameId > 0 && roster.Mine > 0);
+            Check((bots ? Queues.BotRift(roster.QueueId) : roster.QueueId == 3140) && roster.GameId > 0 && roster.Mine > 0);
             Console.WriteLine($"Queue {roster.QueueId} · champion {roster.Mine} · loading picks {roster.Teams.Sum(t => t.Ids.Length)}");
             if (bots && RiotSettings.LeagueFolder() is string folder && Loadout.Champions.TryGetValue(roster.Mine, out var entry))
             {
@@ -321,7 +321,7 @@ class Program
             {
                 string phase;
                 try { phase = league.Phase(default).GetAwaiter().GetResult(); }
-                catch (Exception ex) when (History.Missing(ex)) { phase = "Unavailable"; }
+                catch (Exception ex) when (Failure.Missing(ex)) { phase = "Unavailable"; }
                 if (phase != previous) Console.WriteLine($"{DateTimeOffset.Now:O} League phase: {phase}");
                 previous = phase;
                 if (phase is not ("InProgress" or "Unavailable") && !ended)
@@ -349,7 +349,7 @@ class Program
                     trackingStart = false;
                     last = null;
                 }
-                catch (Exception ex) when (History.Missing(ex)) { }
+                catch (Exception ex) when (Failure.Missing(ex)) { }
                 if (tracking.Observe(sample) is Recap practiceRecap)
                 {
                     last = practiceRecap;
@@ -368,7 +368,7 @@ class Program
                             return;
                         }
                     }
-                    catch (Exception ex) when (History.Missing(ex)) { Console.WriteLine("History temporarily unavailable."); }
+                    catch (Exception ex) when (Failure.Missing(ex)) { Console.WriteLine("History temporarily unavailable."); }
                 }
                 Thread.Sleep(ended ? 3000 : 1000);
             }
@@ -489,10 +489,10 @@ class Program
             foreach (var side in observed.Teams)
             {
                 Console.WriteLine(side.Label + ": " + string.Join(", ", side.Players.Select(p => p.Champion + " " + roster.PlayerDetail(p))));
-                Console.WriteLine(recentGames.Estimate(side.Players.Select(p => p.ChampionId), roster.QueueId));
+                Console.WriteLine(recentGames.Stats.Estimate(side.Players.Select(p => p.ChampionId), roster.QueueId));
                 foreach (var p in side.Players)
                 {
-                    var stats = recentGames.PlayerStats(p.ChampionId, roster.QueueId);
+                    var stats = recentGames.Stats.PlayerStats(p.ChampionId, roster.QueueId);
                     if (stats != "") Console.WriteLine(p.Champion + " · " + stats);
                 }
             }
@@ -528,7 +528,7 @@ class Program
                 return;
             }
             Console.WriteLine($"Roster: {loaded.Length} loading, {ids.Length} live. Same champions: {ids.SequenceEqual(loaded)}. Local champion match: {observed.Me.ChampionId == roster.Mine}.");
-            if (Meta.BotRift(roster.QueueId))
+            if (Queues.BotRift(roster.QueueId))
             {
                 var humans = raw.RootElement.GetProperty("allPlayers").EnumerateArray().Where(p => !p.GetProperty("isBot").GetBoolean()).ToArray();
                 var humanSide = humans.Select(p => p.GetProperty("team").GetString()).Distinct().Single();
@@ -858,7 +858,7 @@ class Program
                 Console.WriteLine("Latest augments: " + history.Games[0].Me.Augments);
             }
             Console.WriteLine($"{history.Games.Length} results, latest: {latestGame.Title} · {latestGame.Game.Participants.Length} players");
-            Console.WriteLine(history.Estimate(latestGame.Team.Select(p => p.ChampionId), latestGame.Game.QueueId));
+            Console.WriteLine(history.Stats.Estimate(latestGame.Team.Select(p => p.ChampionId), latestGame.Game.QueueId));
             var self = latestGame.Me;
             Console.WriteLine(self.Summary + " · " + self.Stats.Damage + " · " + self.Stats.Misc);
             Console.WriteLine(latestGame.Performance + " · " + self.Badge + "\n" + latestGame.Benchmark);

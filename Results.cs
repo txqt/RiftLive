@@ -60,7 +60,7 @@ public static partial class Meta
     static readonly Dictionary<string, Dictionary<int, string>> names = [];
     public static async Task<Dictionary<int, string>> AugmentNames(int queue, CancellationToken token)
     {
-        var path = ModeFor(queue) switch
+        var path = Queues.ModeFor(queue) switch
         {
             "arena" => "arena-augments",
             "aram-mayhem" or "aram-mayhem-classic" => "aram-mayhem-augments",

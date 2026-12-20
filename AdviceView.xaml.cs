@@ -88,13 +88,12 @@ public partial class AdviceView : UserControl
         if (rows.Length == 0) Source.Text += Lang.T("Advice.NoMatchingSamples");
     }
 
-    public static bool Unavailable(Exception ex) => ex is HttpRequestException or OperationCanceledException or FormatException or RegexMatchTimeoutException or System.Text.Json.JsonException;
 
     public async Task<Advice?> Load(int id, string? mode, string lane, CancellationToken token, int queue = 0)
     {
         Clear();
         if (mode == null || !Loadout.Champions.TryGetValue(id, out var entry)) return null;
-        Header.Text = entry.Name + "  /  " + Meta.Label(mode);
+        Header.Text = entry.Name + "  /  " + Queues.Label(mode);
         Source.Text = Lang.T("Advice.LoadingRecs");
         var pending = request = CancellationTokenSource.CreateLinkedTokenSource(token);
         try
@@ -106,7 +105,7 @@ public partial class AdviceView : UserControl
             Show(data);
             return data;
         }
-        catch (Exception ex) when (Unavailable(ex))
+        catch (Exception ex) when (Failure.Web(ex))
         {
             if (request == pending) Source.Text = Lang.T("Advice.NoBuild");
             return null;
@@ -280,7 +279,7 @@ public partial class AdviceView : UserControl
             ProFilters.Visibility = Visibility.Visible;
             Filter();
         }
-        catch (Exception ex) when (Unavailable(ex))
+        catch (Exception ex) when (Failure.Web(ex))
         {
             if (sequence == requestId && current == data) Source.Text = Lang.T("Advice.BuildsUnavailable");
         }

@@ -17,7 +17,7 @@ public static partial class Meta
 
     public static async Task<Playstyle[]> Styles(Advice guide, CancellationToken token)
     {
-        var lane = Lane(guide.Lane);
+        var lane = Queues.Lane(guide.Lane);
         var mode = guide.Mode switch
         {
             "ranked" when lane != "" => "build/" + lane,
@@ -33,7 +33,7 @@ public static partial class Meta
     public static Playstyle[] ParseStyles(string page, Advice guide)
     {
         var queue = guide.Queue > 0 ? guide.Queue : guide.Mode switch { "ranked" => 420, "aram" => 450, "aram-mayhem" => 2400, _ => 0 };
-        if (queue == 0 || ModeFor(queue) != guide.Mode) return [];
+        if (queue == 0 || Queues.ModeFor(queue) != guide.Mode) return [];
         var results = new List<Playstyle>();
         var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
         // Only read inert JSON embedded in this public page, never execute scripts or follow their URLs.
@@ -48,7 +48,7 @@ public static partial class Meta
                 var style = item.Deserialize<StyleData>(options);
                 if (style == null || style.Queue != queue || style.Champion != guide.Id || style.Games < 1 || style.Matchup != "ALL" ||
                     style.Tags is not { Length: > 0 } || style.Patch != guide.Patch || style.Rate is not (>= 0 and <= 1) ||
-                    (guide.Mode == "ranked" ? guide.Lane == "" || Lane(style.Position) != guide.Lane : style.Position != "ALL")) continue;
+                    (guide.Mode == "ranked" ? guide.Lane == "" || Queues.Lane(style.Position) != guide.Lane : style.Position != "ALL")) continue;
                 static Option? Common(Option[]? rows) => rows?.Where(r => r?.Games > 0).MaxBy(r => r.Games);
                 static string[] Items(Option? row) => row?.ItemIds.ValueKind switch
                 {

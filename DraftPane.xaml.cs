@@ -91,7 +91,7 @@ public partial class DraftPane : UserControl
                         if (phase == "ReadyCheck" && ShowInvitation) Ready(await client.GetReady(token));
                     }
                 }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or HttpRequestException or JsonException or OperationCanceledException)
+                catch (Exception ex) when (Failure.Expected(ex))
                 {
                     http?.Dispose();
                     http = null;
@@ -184,10 +184,10 @@ public partial class DraftPane : UserControl
     {
         var id = ally && p.ChampionId == 0 ? p.ChampionPickIntent : p.ChampionId;
         var entry = Loadout.Champions.GetValueOrDefault(id);
-        string role = !ally ? Lang.T("Draft.Opponent") : string.IsNullOrWhiteSpace(p.AssignedPosition) ? Lang.T("Draft.Unassigned") : Meta.LaneLabel(p.AssignedPosition);
+        string role = !ally ? Lang.T("Draft.Opponent") : string.IsNullOrWhiteSpace(p.AssignedPosition) ? Lang.T("Draft.Unassigned") : Queues.LaneLabel(p.AssignedPosition);
         return new Row(id, entry?.Name ?? (id > 0 ? Lang.T("Draft.ChampionId", id) : Lang.T("Draft.NotSelected")),
             (ally && p.CellId == local ? Lang.T("Draft.YouPrefix") : "") + role + (id > 0 && p.ChampionId == 0 ? Lang.T("Draft.Hover") : ""), entry,
-            id > 0 && session != null ? History?.DamageSplit(id, session.QueueId) ?? "" : "");
+            id > 0 && session != null ? History?.Stats.DamageSplit(id, session.QueueId) ?? "" : "");
     }
 
     // Rebuilt on language change; chosen shards are kept by id.
@@ -259,7 +259,7 @@ public partial class DraftPane : UserControl
             Build.ItemsSource = builds;
             Build.SelectedItem = builds.FirstOrDefault(b => b.Name == old) ?? builds.FirstOrDefault();
         }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        catch (Exception ex) when (Failure.Kind(ex) is FailureKind.Storage or FailureKind.Malformed)
         {
             Build.ItemsSource = null;
             Feedback.Text = Lang.T("Draft.SavedBuildsUnreadable");
@@ -322,7 +322,7 @@ public partial class DraftPane : UserControl
             await action(expected);
         }
         catch (InvalidOperationException ex) { Feedback.Text = ex.Message; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or HttpRequestException or OperationCanceledException or JsonException)
+        catch (Exception ex) when (Failure.Expected(ex))
         {
             Feedback.Text = LeagueClient.CorruptStorage(ex) ? LeagueClient.StorageWarning :
                 Lang.T("Draft.ActionFailed");

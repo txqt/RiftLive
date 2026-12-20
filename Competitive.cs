@@ -36,10 +36,10 @@ public static partial class Meta
 
     public static async Task<Advice> Masters(int id, string lane, CancellationToken token)
     {
-        if (Lane(lane) == "") throw new FormatException();
+        if (Queues.Lane(lane) == "") throw new FormatException();
         var html = await Page(PathFor(id, "ranked", lane) + "?tier=master_plus", token).ConfigureAwait(false);
         if (!html.Contains("\"selectedValue\":\"master_plus\",\"metaTiers\":") || !SelectedLane(html, lane)) throw new FormatException();
-        return Parse(html, id, "ranked") with { Lane = Lane(lane), Provider = "OP.GG · Master+" };
+        return Parse(html, id, "ranked") with { Lane = Queues.Lane(lane), Provider = "OP.GG · Master+" };
     }
 
     static int ChampionNumber(string name) => Loadout.Champions.FirstOrDefault(pair =>
@@ -88,11 +88,11 @@ public static partial class Meta
 
     public static async Task<Recommendation[]> OneTricks(int id, string lane, string region, CancellationToken token)
     {
-        if (Lane(lane) == "") throw new FormatException();
+        if (Queues.Lane(lane) == "") throw new FormatException();
         var server = OpggServer(region);
-        var otp = await Public($"champions/{Loadout.Champions[id].Id}/otp/{Lane(lane).ToUpperInvariant()}", token, id, lane).ConfigureAwait(false);
-        var matches = await Page($"champions/{Key(id)}/masters-build/{Lane(lane)}?region={server}", token).ConfigureAwait(false);
-        return ParseOneTricks(otp, matches, id, Lane(lane), region, server);
+        var otp = await Public($"champions/{Loadout.Champions[id].Id}/otp/{Queues.Lane(lane).ToUpperInvariant()}", token, id, lane).ConfigureAwait(false);
+        var matches = await Page($"champions/{Key(id)}/masters-build/{Queues.Lane(lane)}?region={server}", token).ConfigureAwait(false);
+        return ParseOneTricks(otp, matches, id, Queues.Lane(lane), region, server);
     }
 
     public static Recommendation[] ParseOneTricks(string otp, string matches, int id, string lane, string region, string server)
@@ -122,7 +122,7 @@ public static partial class Meta
             var result = Grab(player, @">(Victory|Defeat)<");
             if (items.Length == 0 || result == "") continue;
             var age = Plain(Grab(player, @"Ranked Solo/Duo</span><span[^>]*>(.*?)</span>"));
-            rows.Add(new(account, items, [], "", $"{(result == "Victory" ? Lang.T("Comp.Win") : Lang.T("Comp.Lose"))} · {region} · {LaneLabel(lane)} · {age} · {Lang.T("Advice.Versus", Loadout.Champions[champions[1]].Name)}", null)
+            rows.Add(new(account, items, [], "", $"{(result == "Victory" ? Lang.T("Comp.Win") : Lang.T("Comp.Lose"))} · {region} · {Queues.LaneLabel(lane)} · {age} · {Lang.T("Advice.Versus", Loadout.Champions[champions[1]].Name)}", null)
                 { Position = lane, Opponent = champions[1], Region = region });
         }
         return rows.ToArray();

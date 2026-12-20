@@ -21,7 +21,13 @@ static class FeatureChecks
     {
         Check(Meta.RoleLabel("<img src=\"role-jungle.svg\" alt=\"Jungle\" width=\"28\" height=\"28\" class=\"role-icon\"/>") == "Jungle" &&
             Meta.RoleLabel("<td>Sion</td>") == "", "Explore rows keep the role shown in the header");
-        Check(Meta.ModeFor(480) == "ranked" && Meta.ModeFor(710) == "ranked" && Meta.ModeFor(1750) == "arena", "Queue guides");
+        Check(Queues.ModeFor(480) == "ranked" && Queues.ModeFor(710) == "ranked" && Queues.ModeFor(1750) == "arena", "Queue guides");
+        Check(Queues.ModeFor(890) == "ranked" && Queues.ModeFor(2400) == "aram-mayhem" && Queues.ModeFor(450) == "aram" &&
+            Queues.ModeFor(4310) == "classic" && Queues.ModeFor(900) == "urf" && Queues.ModeFor(9999) == null, "Mode by queue");
+        Check(Queues.QueueLabel(2400) == "ARAM Mayhem" && Queues.QueueLabel(890) == "Co-op vs AI · Intermediate" &&
+            Queues.QueueLabel(9999, "Fallback") == "Fallback" && Queues.QueueLabel(9999) == "Match", "Queue label and fallback");
+        Check(Queues.Lane("Middle") == "mid" && Queues.Lane("BOTTOM") == "adc" && Queues.Lane("utility") == "support" &&
+            Queues.Lane(null) == "" && Queues.LaneLabel("mid") == "Mid", "Lane tokens");
         var overlayMatch = Match.Parse(App.Read("demo.json"));
         Check(overlayMatch.Teams.SelectMany(t => t.Players).Any(p => p.CopyName.Contains('#')), "Player names copy the Riot ID tag");
         var overlayFit = Overlay.Fit(100, 50, 1920, 1080, 1.5);
@@ -88,10 +94,41 @@ static class FeatureChecks
             picks[0].Line.Contains("52.0") && picks[1].Rank == 2 && picks[1].Augment.Id == 1318,
             "The offered augments are ordered with their win rate");
         Check(MayhemAdvice.Pick([Augment.Find(1205)!], [], true, false).Length == 0, "No pick without stats");
-        Check(Overlay.Toggle(0, 5) == (5, true) && Overlay.Toggle(5, 5) == (0, false) && Overlay.Toggle(5, 7) == (7, true),
+        Check(AugmentSession.Toggle(0, 5) == (5, true) && AugmentSession.Toggle(5, 5) == (0, false) && AugmentSession.Toggle(5, 7) == (7, true),
             "Clicking a badge chooses it, clicking the chosen one clears it");
-        Check(Overlay.ChosenLine(null) == "" && Overlay.ChosenLine(Augment.Find(1205))!.Contains("ADAPt"),
+        Check(AugmentSession.ChosenLine(null) == "" && AugmentSession.ChosenLine(Augment.Find(1205))!.Contains("ADAPt"),
             "The chosen augment is shown in the panel");
+        // The augment session is pure: offers, a choice and its reset, with no window and no OCR.
+        var augmentSession = new AugmentSession();
+        var offer = new[] { new AugmentReading(Augment.All[0], new Rect(0, 0, 10, 10)), new AugmentReading(Augment.All[1], new Rect(0, 20, 10, 10)) };
+        augmentSession.Offer(offer);
+        augmentSession.Choose(offer[0].Augment.Id);
+        Check(augmentSession.ChosenId == offer[0].Augment.Id && augmentSession.View(overlayMatch, []).Badges.Single(b => b.Chosen).Reading == offer[0],
+            "Chosen augment is shown among the badges");
+        augmentSession.Offer(offer);
+        Check(augmentSession.ChosenId == offer[0].Augment.Id, "Re-offering the same cards keeps the choice");
+        augmentSession.Offer([offer[1]]);
+        Check(augmentSession.ChosenId == 0, "A new offer drops the stale choice");
+        augmentSession.Offer(offer);
+        augmentSession.Choose(offer[0].Augment.Id);
+        augmentSession.Choose(offer[0].Augment.Id);
+        Check(augmentSession.ChosenId == 0, "Clicking the chosen badge clears it");
+        augmentSession.Choose(offer[1].Augment.Id);
+        augmentSession.Update(overlayMatch);
+        Check(augmentSession.ChosenId == 0 && augmentSession.Readings.Length == 0 && augmentSession.View(overlayMatch, []).Hints == "",
+            "A non-Mayhem match clears the session and its tips");
+        augmentSession.Offer(offer);
+        augmentSession.Choose(offer[0].Augment.Id);
+        augmentSession.Update(null);
+        Check(augmentSession.ChosenId == 0 && augmentSession.Readings.Length == 0, "Leaving the match clears the session");
+        var elixirClock = new MayhemAdvice.ElixirClock();
+        elixirClock.Update(600, 1500, "BUY NOW");
+        elixirClock.Update(610, 1000, "BUY NOW");
+        Check(elixirClock.DrunkAt == 610, "The elixir time comes from a 500 gold drop");
+        elixirClock.Update(789, 1000, "WAIT");
+        Check(elixirClock.DrunkAt == 610, "The elixir clock survives until three minutes");
+        elixirClock.Update(790, 1000, "WAIT");
+        Check(elixirClock.DrunkAt == null, "The elixir clock expires after three minutes");
         var enemy = new Match(11, "Classic", "10:00", [new Team("Blue team", "#75B6FF", []),
             new Team("Red team", "#FF8291", [new Player("Enemy", "Ahri", 10, new Scores(8, 1, 4, 100), 20, null, false) { ChampionId = 103 }])],
             null, "500");
@@ -132,8 +169,9 @@ static class FeatureChecks
         Check(reloadedTitles.Calibrate([new AugmentReading(Augment.All[0], new Rect(30, 60, 100, 20)), new AugmentReading(Augment.All[1], new Rect(140, 60, 100, 20)),
             new AugmentReading(Augment.All[2], new Rect(250, 60, 100, 20)), new AugmentReading(Augment.All[3], new Rect(330, 60, 60, 20))], 1, 0, 400, 200) &&
             reloadedTitles.Count == 4, "A four-card offer calibrates four strips");
-        Check(reloadedTitles.Use(400, 200, 3) && reloadedTitles.Alternate(400, 200) && reloadedTitles.Count == 4,
-            "Both the three- and four-card layouts are remembered for one size");
+        Check(reloadedTitles.Use(400, 200, 3) && reloadedTitles.Alternate(400, 200) && reloadedTitles.Count == 4 &&
+            !reloadedTitles.Alternate(400, 200),
+            "Both the three- and four-card layouts are remembered for one size, and a failed read never ping-pongs");
         File.Delete(calibrationFile);
         Console.WriteLine("Augment calibration: layouts kept per window size, reloaded next match, unknown size falls back.");
         var pace = new AugmentWatch.Pace();
@@ -377,12 +415,25 @@ static class FeatureChecks
         var api = new LeagueClient(http);
         var history = new History(api);
         history.Refresh(default).GetAwaiter().GetResult();
-        Check(history.PlayerStats(34, 440).Contains("70% magic") && history.PlayerStats(34, 420) == "", "Champion damage by queue");
-        Check(history.Estimate([34], 440).Contains("Magic 70%") && history.DamageSplit(34, 440).Contains("70% magic"), "Complete damage samples");
+        Check(history.Stats.PlayerStats(34, 440).Contains("70% magic") && history.Stats.PlayerStats(34, 420) == "", "Champion damage by queue");
+        Check(history.Stats.Estimate([34], 440).Contains("Magic 70%") && history.Stats.DamageSplit(34, 440).Contains("70% magic"), "Complete damage samples");
         var mayhemItem = (history.Games[0].Me.Stats with { Item6 = 220013 }).Items.Single();
         Check(mayhemItem.Id == "220013" && mayhemItem.Name == "Poro-Snax" && mayhemItem.Portrait != null, "Mayhem Poro-Snax");
         Console.WriteLine("Mayhem inventory fixture: 220013 Poro-Snax sprite available.");
-        Check(!history.Estimate([34, 103], 440).Contains('%') && !history.Estimate([34, 0], 440).Contains('%'), "No partial team damage");
+        Check(!history.Stats.Estimate([34, 103], 440).Contains('%') && !history.Stats.Estimate([34, 0], 440).Contains('%'), "No partial team damage");
+        // TeamStats is pure: fixture games, no HTTP handler and no window.
+        var fixtureGame = new FinishedGame(9001, 440, "CLASSIC", 1800,
+        [
+            new FinishedPlayer(1, 34, 100, JsonSerializer.Deserialize<Totals>(
+                """{"TotalDamageDealtToChampions":1000,"PhysicalDamageDealtToChampions":700,"MagicDamageDealtToChampions":300,"TotalMinionsKilled":150}""")!),
+            new FinishedPlayer(2, 103, 100, JsonSerializer.Deserialize<Totals>(
+                """{"TotalDamageDealtToChampions":500,"PhysicalDamageDealtToChampions":100,"MagicDamageDealtToChampions":400,"TotalMinionsKilled":50}""")!)
+        ]);
+        var pureStats = new TeamStats([fixtureGame]);
+        Check(pureStats.DamageSplit(34, 440).Contains("70% physical") && pureStats.DamageSplit(34, 420) == "", "Pure damage split by queue");
+        Check(pureStats.Estimate([34], 440).Contains("Physical 70%") && !pureStats.Estimate([34, 999], 440).Contains('%'), "Pure estimate: complete team only");
+        Check(pureStats.PlayerStats(34, 440).Contains("CS/min"), "Pure pace");
+        Console.WriteLine("TeamStats from fixture games: no client, no HTTP, no window.");
         var sampleFeed = JsonNode.Parse(App.Read("demo.json"));
         sampleFeed["allPlayers"][2]["items"] = JsonNode.Parse("""[{"itemID":3865},{"itemID":3866},{"itemID":1208}]""");
         sampleFeed["allPlayers"][0]["items"] = JsonNode.Parse("""[{"itemID":3877}]""");
@@ -471,7 +522,7 @@ static class FeatureChecks
         Check(tab.IsChecked != true, "Unrelated snapshot must not open");
         recapView.DataContext = new Recap(game with { GameId = 19 }, new());
         var pending = typeof(MainWindow).GetMethod("ShowPendingSnapshot", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-        pending.Invoke(after, null);
+        pending.Invoke(after, [19L]);
         Check(tab.IsChecked == true && snapshot.IsChecked == true && selection.Visibility == System.Windows.Visibility.Hidden,
             "Pending result should show matching snapshot without stale title");
         stub.Unrelated = false;
@@ -490,6 +541,22 @@ static class FeatureChecks
             ((ScrollViewer)after.FindName("Official")).DataContext == null, "Previous session results must not survive reconnect");
         Console.WriteLine("WPF: League session replacement clears the previous snapshot and official result.");
         after.Close();
+        // The session alone: connect, roster load, ended game, history release. No window involved.
+        var live = new LiveSession(CancellationToken.None);
+        var started = live.Connect(api);
+        Check(started.Length == 1 && started[0] is LiveEvent.SessionStarted { Api: not null } && live.History != null,
+            "Session starts one history per client");
+        Check(live.Connect(api).Length == 0, "Connecting the same client twice is a no-op");
+        Check(live.Reset().Single() is LiveEvent.SessionStarted { Api: null } && live.History == null && live.Client == null,
+            "Session resets to no client");
+        live.Connect(api);
+        var loaded = live.Apply("InProgress", api).GetAwaiter().GetResult();
+        Check(loaded.Any(e => e is LiveEvent.RosterLoaded) && live.Roster?.GameId == 19, "In-progress roster loads");
+        var ended = live.Apply("Lobby", api).GetAwaiter().GetResult();
+        Check(ended.Any(e => e is LiveEvent.MatchEnded { GameId: 19 }) && live.Roster == null, "Leaving the game ends the roster");
+        Check(ended.Any(e => e is LiveEvent.HistoryReady) && ended.Any(e => e is LiveEvent.ResultsReleased) && live.EndedGame == 0,
+            "The ended game refreshes the history once and releases the result");
+        Console.WriteLine("LiveSession: connect, roster, ended game and history release without a window.");
         Console.WriteLine("WPF: late match list did not undo the direct result across WaitingForStats, PreEndOfGame and EndOfGame.");
         var party = Roster.PartyIds(api, default).GetAwaiter().GetResult();
         var roster = new Roster();

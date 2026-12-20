@@ -66,7 +66,7 @@ public partial class ProfilePane : UserControl
             var names = await Meta.AugmentNames(result.Game.QueueId, closing.Token);
             if (names.Count > 0 && ReferenceEquals(Details.DataContext, result)) Details.DataContext = result.NamedAugments(names);
         }
-        catch (Exception ex) when (AdviceView.Unavailable(ex)) { }
+        catch (Exception ex) when (Failure.Web(ex)) { }
     }
 
     LeagueClient? local;
@@ -123,7 +123,7 @@ public partial class ProfilePane : UserControl
             Show(Report);
             Say(() => profile.Warning ?? Lang.T("Profile.SignedIn"));
         }
-        catch (Exception ex) when (History.Missing(ex))
+        catch (Exception ex) when (Failure.Missing(ex))
         {
             if (request == version) Say("Profile.CannotReadAccount");
         }
@@ -217,7 +217,7 @@ public partial class ProfilePane : UserControl
                 (result.Champions.Length == 0 ? Lang.T("Profile.NoChampionStats") : ""));
         }
         catch (ArgumentException ex) { var message = ex.Message; Say(() => message); }
-        catch (Exception ex) when (AdviceView.Unavailable(ex))
+        catch (Exception ex) when (Failure.Web(ex))
         {
             Say("Profile.PublicUnverified");
             OfferPublic();
