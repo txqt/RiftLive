@@ -99,6 +99,15 @@ public partial class LeagueClient(HttpClient http)
     internal async Task<T> Read<T>(string path, CancellationToken token) where T : class =>
         await http.GetFromJsonAsync<T>(path, token) ?? throw new JsonException();
 
+    record RegionLocale(string? Locale);
+
+    public async Task<string?> GameLanguage(CancellationToken token)
+    {
+        var region = await Read<RegionLocale>("riotclient/region-locale", token);
+        var language = region.Locale?.Split('_', '-')[0].ToLowerInvariant();
+        return language is "en" or "vi" ? language : null;
+    }
+
     public Task<string> Phase(CancellationToken token) => Read<string>("lol-gameflow/v1/gameflow-phase", token);
     public Task<ReadyCheck> GetReady(CancellationToken token) => Read<ReadyCheck>(Ready, token);
 

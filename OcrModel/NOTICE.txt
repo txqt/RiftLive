@@ -1,0 +1,11 @@
+PaddleOCR latin_PP-OCRv5_mobile_rec, PaddlePaddle authors, Apache License 2.0 (see LICENSE).
+Unmodified inference.onnx, renamed latin_PP-OCRv5_mobile_rec.onnx:
+https://huggingface.co/PaddlePaddle/latin_PP-OCRv5_mobile_rec_onnx/tree/89d3a50e2c27e2e7cceeab0e944c25c807d5db4f
+SHA256 7888113072263cb471b93f66dd5e2ad70548dc526fa1ace760d0d973dd121498
+latin.txt: https://github.com/PaddlePaddle/PaddleOCR/blob/main/ppocr/utils/dict/ppocrv5_latin_dict.txt
+The 836 entries match character_dict in the model's inference.yml, in order.
+
+PaddleOCR PP-OCRv5_mobile_det, PaddlePaddle authors, Apache License 2.0 (see LICENSE).
+Unmodified inference.onnx, renamed PP-OCRv5_mobile_det.onnx:
+https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx/tree/e6f4fa85f00e168c862bc462aebca69eef9b3d3d
+SHA256 a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f597b6e61d

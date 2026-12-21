@@ -1,0 +1,76 @@
+<UserControl x:Class="RiftLive.OfferPanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Foreground="{DynamicResource Tone.F2F6FD}" FontSize="12">
+    <UserControl.Resources>
+        <Style TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{DynamicResource Accent.Silver}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Tab" Background="Transparent" Padding="2,6" BorderThickness="0,0,0,2">
+                            <ContentPresenter HorizontalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource Accent.Gold}"/>
+                                <Setter TargetName="Tab" Property="BorderBrush" Value="{DynamicResource Accent.Gold}"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Tab" Property="Background" Value="{DynamicResource Surface.Badge}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+    <Border Padding="10" Background="{DynamicResource Surface.BadgeBackdrop}" BorderThickness="1" BorderBrush="{DynamicResource Tone.253143}" CornerRadius="7">
+        <DockPanel>
+            <TextBlock x:Name="Champion" DockPanel.Dock="Top" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+            <UniformGrid DockPanel.Dock="Top" Columns="2" Margin="0,2,0,6">
+                <RadioButton x:Name="AugmentTab" Content="{DynamicResource Post.CardAugments}" IsChecked="True"/>
+                <RadioButton x:Name="BuildTab" Content="{DynamicResource Guide.KindItems}"/>
+            </UniformGrid>
+            <TextBlock DockPanel.Dock="Bottom" x:Name="Shortcut" Foreground="{DynamicResource Accent.Neutral}" TextWrapping="Wrap" Margin="0,7,0,0"/>
+            <ComboBox x:Name="Rarity" DockPanel.Dock="Top" SelectedIndex="0" Margin="0,0,0,6" AutomationProperties.Name="{DynamicResource Overlay.All}">
+                <ComboBoxItem Content="{DynamicResource Overlay.All}" Tag=""/>
+                <ComboBoxItem Content="{DynamicResource Rarity.Silver}" Tag="Silver"/>
+                <ComboBoxItem Content="{DynamicResource Rarity.Gold}" Tag="Gold"/>
+                <ComboBoxItem Content="{DynamicResource Rarity.Prismatic}" Tag="Prismatic"/>
+            </ComboBox>
+            <Grid>
+                <TextBlock x:Name="Empty" Text="{DynamicResource Overlay.Empty}" Foreground="{DynamicResource Accent.Neutral}"/>
+                <ScrollViewer x:Name="Results" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel>
+                        <ItemsControl x:Name="AugmentList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,4,0,6" ToolTip="{Binding Details}">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Grade}" FontWeight="Bold" Foreground="{DynamicResource Accent.Gold}" Margin="4,0,0,0"/>
+                                            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" Foreground="{Binding Color}" FontWeight="SemiBold"/>
+                                        </DockPanel>
+                                        <TextBlock Text="{Binding Stats}" TextWrapping="Wrap" Foreground="{DynamicResource Accent.Silver}" FontSize="11"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <ItemsControl x:Name="BuildList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,4,0,8">
+                                        <TextBlock Text="{Binding Kind}" TextWrapping="Wrap" Foreground="{DynamicResource Accent.Gold}" FontWeight="SemiBold"/>
+                                        <ItemsControl ItemsSource="{Binding Icons}" Style="{DynamicResource IconRow}" Margin="0,4,0,0"/>
+                                        <TextBlock Text="{Binding Description}" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding Stats}" Foreground="{DynamicResource Accent.Silver}" FontSize="11" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </DockPanel>
+    </Border>
+</UserControl>

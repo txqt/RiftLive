@@ -1,12 +1,15 @@
 <Window x:Class="RiftLive.Overlay"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:RiftLive"
         Title="{DynamicResource Shell.OverlayTitle}" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         Topmost="True" ShowInTaskbar="False" ShowActivated="False" ResizeMode="NoResize"
         Focusable="False" IsHitTestVisible="False" WindowStartupLocation="Manual"
         FontFamily="Segoe UI" FontSize="13" UseLayoutRounding="True">
     <Grid>
         <Canvas x:Name="Badges"/>
+        <local:OfferPanel x:Name="Guide" HorizontalAlignment="Right" VerticalAlignment="Center"
+                          Width="206" MaxHeight="480" Margin="6" Visibility="Collapsed"/>
         <Border x:Name="Panel" Visibility="Collapsed" Background="{StaticResource Tone.D90B1019}" BorderBrush="{StaticResource Tone.253143}" BorderThickness="1"
                 CornerRadius="10" Padding="12,8" Width="330" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="16">
             <StackPanel>

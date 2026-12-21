@@ -888,6 +888,9 @@
                     <ComboBoxItem Content="{DynamicResource Common.Recommended}"/><ComboBoxItem Content="{DynamicResource Settings.StrategyWinRate}"/>
                     <ComboBoxItem Content="{DynamicResource Settings.StrategyPro}"/><ComboBoxItem Content="{DynamicResource Settings.StrategyProEnemy}"/>
                 </ComboBox>
+                <TextBlock Text="{DynamicResource Settings.MayhemOverlay}" FontWeight="SemiBold" FontSize="18" Margin="0,12,0,8"/>
+                <CheckBox x:Name="OfferBadges" Content="{DynamicResource Settings.OfferBadges}" IsChecked="True" Margin="0,4"/>
+                <CheckBox x:Name="OfferPanel" Content="{DynamicResource Settings.OfferPanel}" IsChecked="True" Margin="0,4"/>
                 <TextBlock Text="{DynamicResource Settings.ShareCard}" FontWeight="SemiBold" FontSize="18" Margin="0,12,0,8"/>
                 <WrapPanel>
                     <CheckBox x:Name="CardStats" Content="{DynamicResource Post.CardStats}" IsChecked="True" Margin="0,0,16,0"/>

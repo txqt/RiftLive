@@ -22,9 +22,12 @@ public sealed class AugmentSession
         if (offer.All(reading => reading.Augment.Id != ChosenId)) chosen = null;
     }
 
+    // The offer expires before its confirmed choice stops affecting build advice.
+    public void CloseOffer() => readings = [];
+
     public void Clear()
     {
-        readings = [];
+        CloseOffer();
         chosen = null;
     }
 
@@ -43,17 +46,16 @@ public sealed class AugmentSession
 
     public AugmentView View(Match? match, MayhemAugment[] stats)
     {
+        var traits = match?.Me is { } player ? LiveTips.Traits(player.ChampionId) : default;
+        var picks = MayhemAdvice.Pick(readings.Select(reading => reading.Augment).ToArray(), stats, traits.Magic, traits.Physical);
+        var best = picks.FirstOrDefault()?.Augment.Id;
         var badges = readings.Select(reading =>
         {
             var stat = stats.FirstOrDefault(entry => entry.Id == reading.Augment.Id);
-            var grade = stat?.Grade(stats) ?? "?";
-            return new AugmentBadge(reading, grade, stat == null ? grade : $"{grade} {stat.WinRate * 100:0}%",
-                reading.Augment.Id == ChosenId);
+            return new AugmentBadge(reading, stat?.Grade(stats) ?? "?", stat,
+                reading.Augment.Id == ChosenId, reading.Augment.Id == best);
         }).ToArray();
-        var traits = match?.Me is { } player ? LiveTips.Traits(player.ChampionId) : default;
-        var picks = MayhemAdvice.Pick(readings.Select(reading => reading.Augment).ToArray(), stats, traits.Magic, traits.Physical)
-            .Select(pick => pick.Line);
-        return new AugmentView(badges, string.Join("\n", picks), Hints(match));
+        return new AugmentView(badges, string.Join("\n", picks.Select(pick => pick.Line)), Hints(match));
     }
 
     // Mayhem-only hints: each is a heuristic and says why, so the player can judge it.
@@ -81,5 +83,5 @@ public sealed class AugmentSession
     public static (int Id, bool Chosen) Toggle(int chosenId, int clickedId) => chosenId == clickedId ? (0, false) : (clickedId, true);
 }
 
-public record AugmentBadge(AugmentReading Reading, string Grade, string Text, bool Chosen);
+public record AugmentBadge(AugmentReading Reading, string Grade, MayhemAugment? Stat, bool Chosen, bool Priority);
 public record AugmentView(AugmentBadge[] Badges, string Picks, string Hints);

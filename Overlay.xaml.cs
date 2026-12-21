@@ -18,7 +18,7 @@ public partial class Overlay : Window
     const int GWL_EXSTYLE = -20, ToggleHotkey = 1, ReadHotkey = 2;
     const int WS_EX_TRANSPARENT = 0x20, WS_EX_NOACTIVATE = 0x08000000, WS_EX_TOOLWINDOW = 0x80;
     const int WM_HOTKEY = 0x0312, WH_KEYBOARD_LL = 13, WM_KEYDOWN = 0x0100, WM_SYSKEYDOWN = 0x0104;
-    const int VK_CONTROL = 0x11, VK_SHIFT = 0x10, VK_MENU = 0x12;
+    const int VK_CONTROL = 0x11, VK_SHIFT = 0x10;
     const uint MOD_CONTROL = 2, MOD_SHIFT = 4, MOD_ALT = 1, VK_O = 0x4F, VK_A = 0x41, VK_F = 0x46, VK_F9 = 0x78;
 
     [StructLayout(LayoutKind.Sequential)] struct NativeRect { public int Left, Top, Right, Bottom; }
@@ -47,7 +47,12 @@ public partial class Overlay : Window
     readonly CancellationTokenSource stop = new();
     readonly AugmentWatch watch;
     // Where the badges sit, so the next OCR pass masks them instead of reading our own text.
-    readonly List<Rect> badgeRects = [];
+    volatile Rect[] badgeRects = [];
+    bool showBadges = true, showPanel = true;
+    int offerRevision;
+    bool reading;
+    readonly bool toggleRegistered;
+    bool fHeld;
     readonly AugmentSession session = new();
     readonly bool debug = Environment.GetCommandLineArgs().Contains("--overlay-debug");
     Match? match;
@@ -59,7 +64,7 @@ public partial class Overlay : Window
     int augmentsFor;
     DateTime nextAugmentsTry;
     string shownTips = "";
-    string readKeys = "Ctrl+Shift+A";
+    string readKeys = "unavailable";
 
     static void Log(string message)
     {
@@ -76,7 +81,8 @@ public partial class Overlay : Window
         SetWindowLongPtr(hotkeyWindow, GWL_EXSTYLE, GetWindowLongPtr(hotkeyWindow, GWL_EXSTYLE) |
             new IntPtr(WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW));
         HwndSource.FromHwnd(hotkeyWindow)?.AddHook(Hotkey);
-        Log($"toggle hotkey registered: {RegisterHotKey(hotkeyWindow, ToggleHotkey, MOD_CONTROL | MOD_SHIFT, VK_O)}");
+        toggleRegistered = RegisterHotKey(hotkeyWindow, ToggleHotkey, MOD_CONTROL | MOD_SHIFT | 0x4000, VK_O);
+        Log($"toggle hotkey registered: {toggleRegistered}");
         foreach (var (modifiers, key, label) in new[] { (MOD_CONTROL | MOD_SHIFT, VK_A, "Ctrl+Shift+A"), (MOD_CONTROL | MOD_ALT, VK_A, "Ctrl+Alt+A"), (0u, VK_F9, "F9") })
         {
             if (!RegisterHotKey(hotkeyWindow, ReadHotkey, modifiers, key)) continue;
@@ -89,7 +95,7 @@ public partial class Overlay : Window
         keyboardHook = SetWindowsHookEx(WH_KEYBOARD_LL, keyboardProc, GetModuleHandle(null), 0);
         Log($"keyboard hook installed: {keyboardHook != IntPtr.Zero}");
 
-        Lang.Changed += () => { if (match != null) Update(match); };
+        Lang.Changed += ChangeLanguage;
         watch = new AugmentWatch(GameRegion, stop.Token) { Cards = OnAugmentCards, Log = message => Log(message), Debug = debug };
         watch.OwnRegions = () => badgeRects;
         watch.Start();
@@ -107,6 +113,7 @@ public partial class Overlay : Window
         };
         Closed += (_, _) =>
         {
+            Lang.Changed -= ChangeLanguage;
             timer.Stop();
             tipTimer.Stop();
             stop.Cancel();
@@ -120,34 +127,61 @@ public partial class Overlay : Window
 
     IntPtr Keyboard(int code, IntPtr wParam, IntPtr lParam)
     {
-        if (code >= 0 && (wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN))
+        if (code >= 0)
         {
             uint key = (uint)Marshal.ReadInt32(lParam);
-            bool control = Down(VK_CONTROL), shift = Down(VK_SHIFT), alt = Down(VK_MENU);
-            if (key is VK_A or VK_O or VK_F9 && (control || shift || alt))
-                Log($"key seen: ctrl={control} shift={shift} alt={alt} vk=0x{key:X2}");
-            if (key == VK_A && control && (shift || alt)) { Log("read hotkey pressed (hook)"); _ = ReadAugmentCards(); }
-            else if (key == VK_O && control && shift) { enabled = !enabled; Follow(); }
-            else if (key == VK_F && control && shift) { interactive = !interactive; ApplyMode(); }
+            bool pressed = wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN;
+            if (key == VK_F && !pressed) fHeld = false;
+            if (pressed && Down(VK_CONTROL) && Down(VK_SHIFT))
+            {
+                if (key == VK_O && !toggleRegistered) { enabled = !enabled; Follow(); }
+                if (key == VK_F && !fHeld && enabled && watch.Active)
+                {
+                    fHeld = true;
+                    ApplyMode(!interactive);
+                    Follow();
+                }
+            }
         }
         return CallNextHookEx(IntPtr.Zero, code, wParam, lParam);
     }
 
-    void ApplyMode()
+    void ApplyMode(bool value)
     {
-        var style = GetWindowLongPtr(hotkeyWindow, GWL_EXSTYLE);
-        var flags = WS_EX_TRANSPARENT | WS_EX_NOACTIVATE;
-        SetWindowLongPtr(hotkeyWindow, GWL_EXSTYLE, interactive
-            ? new IntPtr(style.ToInt64() & ~flags)
-            : new IntPtr(style.ToInt64() | flags));
+        interactive = value;
+        long style = GetWindowLongPtr(hotkeyWindow, GWL_EXSTYLE).ToInt64();
+        // Never take keyboard focus away from League, even when accepting mouse clicks.
+        SetWindowLongPtr(hotkeyWindow, GWL_EXSTYLE, new IntPtr(interactive
+            ? style & ~(long)WS_EX_TRANSPARENT : style | (long)WS_EX_TRANSPARENT));
         IsHitTestVisible = interactive;
-        Focusable = interactive;
-        Log($"interactive: {interactive}");
-        if (interactive)
-        {
-            Follow();
-            Activate();
-        }
+        if (!interactive) Guide.Rarity.IsDropDownOpen = false;
+        RefreshGuide();
+    }
+
+    void ChangeLanguage()
+    {
+        if (session.Readings.Length > 0) ShowBadges(session.Readings);
+        if (match != null) Update(match);
+        RefreshGuide();
+    }
+
+    public void Configure(bool badges, bool panel)
+    {
+        if (showBadges == badges && showPanel == panel) return;
+        showBadges = badges;
+        showPanel = panel;
+        if (session.Readings.Length > 0) ShowBadges(session.Readings);
+        RefreshGuide();
+        Follow();
+    }
+
+    void RefreshGuide()
+    {
+        bool visible = showPanel && augmentsFor > 0 && (interactive || session.Readings.Length > 0);
+        Guide.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        if (!visible) return;
+        Guide.Width = interactive ? 290 : 206;
+        Guide.Display(augmentsFor, augments, advice, interactive);
     }
 
     IntPtr Hotkey(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -188,18 +222,29 @@ public partial class Overlay : Window
     // A visible empty window is exactly what costs frames, so there must be something to draw.
     public static bool MayShow(bool enabled, bool focused, bool interactive, bool content) => enabled && content && (focused || interactive);
 
-    bool HasContent => Panel.Visibility == Visibility.Visible || Badges.Children.Count > 0;
+    bool HasOverlayContent => Panel.Visibility == Visibility.Visible || Badges.Children.Count > 0 || Guide.Visibility == Visibility.Visible;
 
-    void RefreshVisibility() => Visibility = Shown(Panel.Visibility == Visibility.Visible, Badges.Children.Count > 0);
+    void RefreshVisibility() => Follow();
 
     public void ShowAdvice(Advice? value)
     {
         advice = value;
+        RefreshGuide();
         RefreshTips();
     }
 
     public void Update(Match? value)
     {
+        if (augmentsFor > 0 && (value?.Mode != "ARAM Mayhem" || value.Me?.ChampionId != augmentsFor ||
+            value.GameId > 0 && match?.GameId > 0 && value.GameId != match.GameId))
+        {
+            watch.Active = false;
+            augmentsFor = 0;
+            augments = [];
+            session.Clear();
+            CloseOffer();
+            if (interactive) ApplyMode(false);
+        }
         match = value;
         session.Update(value);
         if (value?.Me is { } me && value.Mode == "ARAM Mayhem" && me.ChampionId > 0)
@@ -208,7 +253,8 @@ public partial class Overlay : Window
             {
                 augmentsFor = me.ChampionId;
                 nextAugmentsTry = default;
-                augments = MayhemAugment.Cached(me.ChampionId) ?? [];
+                augments = MayhemAugment.Cached(me.ChampionId);
+                Log($"augments: champion={me.ChampionId} cached={augments.Length}");
             }
             // A failed fetch must not leave the rest of the match without grades: retry with a backoff.
             if (augments.Length == 0 && DateTime.UtcNow >= nextAugmentsTry)
@@ -216,13 +262,6 @@ public partial class Overlay : Window
                 nextAugmentsTry = DateTime.UtcNow.AddSeconds(30);
                 _ = LoadAugments(me.ChampionId);
             }
-        }
-        if (value?.Mode != "ARAM Mayhem" && augmentsFor != 0)
-        {
-            augmentsFor = 0;
-            nextAugmentsTry = default;
-            augments = [];
-            ClearBadges();
         }
         RefreshTips();
         Follow();
@@ -261,21 +300,30 @@ public partial class Overlay : Window
         try
         {
             await MayhemAugment.Prefetch(champion, stop.Token);
-            if (champion != augmentsFor) return;
-            augments = MayhemAugment.Cached(champion) ?? [];
-            if (session.Readings.Length > 0) ShowBadges(session.Readings);
+            ReloadAugments(champion);
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+    }
+
+    public void ReloadAugments(int champion)
+    {
+        if (champion != augmentsFor || stop.IsCancellationRequested) return;
+        augments = MayhemAugment.Cached(champion);
+        Log($"augments: champion={champion} loaded={augments.Length} error={MayhemAugment.LastError ?? "none"}");
+        if (session.Readings.Length > 0) ShowBadges(session.Readings);
+        else RefreshGuide();
     }
 
     async Task ReadAugmentCards()
     {
         var game = GameWindow();
         Log($"read: game={game != IntPtr.Zero} match={(match != null)} me={(match?.Me != null)} mode={match?.Mode}");
-        if (game == IntPtr.Zero || match?.Me == null || !GetWindowRect(game, out var rect)) return;
+        if (reading || !watch.Active || game == IntPtr.Zero || match?.Me == null || !GetWindowRect(game, out var rect)) return;
+        reading = true;
+        int revision = offerRevision, generation = watch.Generation;
         Hint.Text = Lang.T("Overlay.ReadingCards");
         RefreshTips();
-        double scale = GetDpiForWindow(game) / 96.0;
+        double scale = Math.Max(1, GetDpiForWindow(game) / 96.0);
         try
         {
             var image = AugmentReader.Capture(rect.Left, rect.Top, rect.Right - rect.Left, rect.Bottom - rect.Top);
@@ -287,9 +335,11 @@ public partial class Overlay : Window
                 encoder.Save(file);
                 Log("debug capture saved");
             }
-            var readings = await AugmentReader.Recognize(image, scale, stop.Token);
+            var readings = await Task.Run(() => AugmentReader.Recognize(image, scale, stop.Token), stop.Token);
+            if (revision != offerRevision || generation != watch.Generation || !watch.Active || stop.IsCancellationRequested) return;
             Log($"read: {readings.Length} cards {string.Join(", ", readings.Select(r => $"{r.Augment.Name}@{r.Bounds.X:0},{r.Bounds.Y:0} {r.Bounds.Width:0}x{r.Bounds.Height:0}"))}");
-            ShowBadges(readings);
+            OnAugmentCards(readings, generation);
+            watch.Recheck();
             Hint.Text = readings.Length == 0 ? Lang.T("Overlay.NoAugment") : "";
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
@@ -298,34 +348,21 @@ public partial class Overlay : Window
             Log($"read failed: {ex}");
             Hint.Text = Lang.T("Overlay.ReadFailed");
         }
+        finally { reading = false; }
         RefreshTips();
     }
 
     void ShowBadges(AugmentReading[] readings)
     {
-        ClearBadges();
+        Badges.Children.Clear();
         session.Offer(readings);
         var view = session.View(match, augments);
-        foreach (var shown in view.Badges)
+        var rects = new List<Rect>();
+        foreach (var shown in showBadges ? view.Badges : Array.Empty<AugmentBadge>())
         {
             var reading = shown.Reading;
-            var color = GradeColor(shown.Grade);
-            var badge = new Border
-            {
-                Background = Palette.Brush("Surface.BadgeBackdrop"),
-                BorderBrush = new SolidColorBrush(color),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(6),
-                Padding = new Thickness(7 * scale, 1 * scale, 7 * scale, 1 * scale),
-                Child = BadgeContent(reading.Augment, color, shown.Text)
-            };
-            badge.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            var left = reading.Bounds.Left + (reading.Bounds.Width - badge.DesiredSize.Width) / 2;
-            // shortcut: card geometry comes from the window height, not from jittery OCR bounds; upgrade to real card detection if the UI changes
-            var top = reading.Bounds.Bottom + Math.Max(24, (double.IsNaN(Height) ? 1080 : Height) * 0.145);
-            Canvas.SetLeft(badge, left);
-            Canvas.SetTop(badge, top);
-            badgeRects.Add(new Rect(left, top, badge.DesiredSize.Width, badge.DesiredSize.Height));
+            var badge = CardBadge(shown, scale, Width, Height);
+            rects.Add(new Rect(Canvas.GetLeft(badge), Canvas.GetTop(badge), badge.DesiredSize.Width, badge.DesiredSize.Height));
             // Clickable only while the overlay is interactive (Ctrl+Shift+F); marks which augment was taken.
             badge.MouseLeftButtonDown += (_, _) =>
             {
@@ -334,39 +371,81 @@ public partial class Overlay : Window
             };
             Badges.Children.Add(badge);
         }
+        badgeRects = rects.ToArray();
+        RefreshGuide();
         PickWatch.Text = view.Picks;
-        Log($"badges: {readings.Length} at {string.Join(", ", readings.Select(r => $"{(int)r.Bounds.X},{(int)r.Bounds.Y}"))}");
+        Log($"badges: {readings.Length} pool={augments.Length} at {string.Join(", ", readings.Select(r => $"{(int)r.Bounds.X},{(int)r.Bounds.Y}"))} " +
+            string.Join(" ", view.Badges.Select(b => $"{b.Reading.Augment.Id}:{b.Grade}")));
         RefreshVisibility();
     }
 
-    FrameworkElement BadgeContent(Augment augment, Color color, string text)
+    public static Border CardBadge(AugmentBadge shown, double scale, double width, double height)
     {
+        var color = GradeColor(shown.Grade);
+        var badge = new Border
+        {
+            Background = Palette.Brush("Surface.BadgeBackdrop"),
+            BorderBrush = new SolidColorBrush(color),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(7 * scale, 1 * scale, 7 * scale, 1 * scale),
+            Child = BadgeContent(shown, color, scale)
+        };
+        badge.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        var bounds = shown.Reading.Bounds;
+        var left = bounds.Left + (bounds.Width - badge.DesiredSize.Width) / 2;
+        // Anchor to each title independently so missing OCR slots never shift the other cards.
+        var top = bounds.Top - (double.IsFinite(height) ? height : 1080) * 0.17 - badge.DesiredSize.Height;
+        Canvas.SetLeft(badge, double.IsFinite(width) ? Math.Clamp(left, 0, Math.Max(0, width - badge.DesiredSize.Width)) : left);
+        Canvas.SetTop(badge, Math.Max(0, top));
+        return badge;
+    }
+
+    static FrameworkElement BadgeContent(AugmentBadge badge, Color color, double scale)
+    {
+        var augment = badge.Reading.Augment;
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         if (augment.IconUrl is { } url)
             row.Children.Add(new Image
             {
                 Source = new BitmapImage(new Uri(url)),
-                Width = 16 * scale,
-                Height = 16 * scale,
-                Margin = new Thickness(0, 0, 5 * scale, 0),
-                VerticalAlignment = VerticalAlignment.Center
+                Width = 26 * scale, Height = 26 * scale,
+                Margin = new Thickness(0, 0, 5 * scale, 0)
             });
-        row.Children.Add(new TextBlock
+        var lines = new StackPanel { Width = 178 * scale };
+        row.Children.Add(lines);
+        void Line(string text, Brush brush, bool bold = false) => lines.Children.Add(new TextBlock
         {
-            Text = text,
-            FontSize = 15 * scale,
-            FontWeight = FontWeights.Bold,
-            Foreground = new SolidColorBrush(color)
+            Text = text, Foreground = brush, FontSize = (bold ? 13 : 12) * scale,
+            FontWeight = bold ? FontWeights.Bold : FontWeights.Normal,
+            TextTrimming = TextTrimming.CharacterEllipsis
         });
+        Line(augment.Label, new SolidColorBrush((Color)ColorConverter.ConvertFromString(augment.Color)), true);
+        if (badge.Stat is not { } stat)
+        {
+            Line("—", Palette.Brush("Accent.Neutral"));
+            return row;
+        }
+        Line(Lang.T("Mayhem.CardStats", MayhemAugment.Percent(stat.WinRate), MayhemAugment.Percent(stat.PickRate)),
+            Palette.Brush("Accent.Silver"));
+        var source = stat.FromAramgg ? "ARAMGG" : "RiftLive";
+        var priority = badge.Priority ? Lang.T("Mayhem.Priority") + " · " : "";
+        var ink = new SolidColorBrush(color);
+        Line($"{priority}{badge.Grade} {Math.Round(stat.Score * 100)} · {source}", ink, true);
+        lines.Children.Add(new Border { Background = ink, HorizontalAlignment = HorizontalAlignment.Left,
+            Height = 3 * scale, Width = lines.Width * stat.Score });
         return row;
     }
 
-    void ClearBadges()
+    void CloseOffer()
     {
+        offerRevision++;
+        session.CloseOffer();
         Badges.Children.Clear();
-        badgeRects.Clear();
+        badgeRects = [];
         PickWatch.Text = "";
-        RefreshVisibility();
+        Hint.Text = "";
+        RefreshGuide();
     }
 
     (int Left, int Top, int Width, int Height, double Scale)? GameRegion()
@@ -377,15 +456,21 @@ public partial class Overlay : Window
         return (rect.Left, rect.Top, rect.Right - rect.Left, rect.Bottom - rect.Top, dpi > 0 ? dpi / 96.0 : 1);
     }
 
-    void OnAugmentCards(AugmentReading[] readings)
+    void OnAugmentCards(AugmentReading[] readings, int generation)
     {
         if (!Dispatcher.CheckAccess())
         {
-            if (!Dispatcher.HasShutdownStarted) Dispatcher.BeginInvoke(() => OnAugmentCards(readings));
+            if (!Dispatcher.HasShutdownStarted) Dispatcher.BeginInvoke(() => OnAugmentCards(readings, generation));
             return;
         }
-        if (readings.Length == 0) ClearBadges();
-        else ShowBadges(readings);
+        if (generation != watch.Generation || !watch.Active || stop.IsCancellationRequested) return;
+        if (readings.Length == 0) { CloseOffer(); Follow(); }
+        else
+        {
+            offerRevision++;
+            Hint.Text = "";
+            ShowBadges(readings);
+        }
     }
 
     // Keeps the panel and badges readable at any resolution: sizes follow the game's physical height.
@@ -394,6 +479,7 @@ public partial class Overlay : Window
         var value = Math.Clamp(gameHeight / 1080.0, 0.75, 2);
         if (Math.Abs(value - scale) < 0.01) return;
         scale = value;
+        Guide.LayoutTransform = new ScaleTransform(scale, scale);
         Panel.Width = 330 * scale;
         Panel.Padding = new Thickness(12 * scale, 8 * scale, 12 * scale, 8 * scale);
         Panel.Margin = new Thickness(16 * scale);
@@ -419,12 +505,18 @@ public partial class Overlay : Window
         bool focused = game != IntPtr.Zero && IsWindowVisible(game) &&
             (foreground == game || gameProcess != 0 && gameProcess == foregroundProcess);
         // The augment watcher only runs while the game is in front and the mode has augment offers.
-        watch.Active = enabled && focused && match?.Me != null && match.Mode == "ARAM Mayhem";
-        if (match?.Me == null || !MayShow(enabled, focused, interactive, HasContent))
+        bool active = enabled && focused && augmentsFor > 0 && (showBadges || showPanel);
+        if (watch.Active && !active)
+        {
+            if (interactive) ApplyMode(false);
+            CloseOffer();
+        }
+        watch.Active = active;
+        if (match?.Me == null || !MayShow(enabled, focused, interactive, HasOverlayContent))
         {
             if (IsVisible)
             {
-                Log($"hide: enabled={enabled} match={match != null} me={match?.Me != null} game={game != IntPtr.Zero} focused={focused} content={HasContent} foreground=0x{foreground:X}");
+                Log($"hide: enabled={enabled} match={match != null} me={match?.Me != null} game={game != IntPtr.Zero} focused={focused} content={HasOverlayContent} foreground=0x{foreground:X}");
                 Hide();
             }
             return;
@@ -442,7 +534,7 @@ public partial class Overlay : Window
             Left = fit.Left;
             Top = fit.Top;
         }
-        ApplyScale(rect.Bottom - rect.Top);
+        ApplyScale((int)fit.Height);
         if (double.IsNaN(Width) || Math.Abs(Width - fit.Width) > 0.5 || Math.Abs(Height - fit.Height) > 0.5)
         {
             Width = fit.Width;

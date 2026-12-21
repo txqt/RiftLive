@@ -109,14 +109,14 @@ public static class MayhemAdvice
             match.Me.Level, match.MyGold, match.MyItems.Length, match.Seconds, drunkAt, chosen == null ? null : Of(chosen));
     }
 
-    public record PickRow(int Rank, Augment Augment, string Grade, double WinRate, bool Fits)
+    public record PickRow(int Rank, Augment Augment, string Grade, double? WinRate, bool Fits)
     {
         public string Line => Lang.T("Mayhem.PickLine", Rank, Augment.Label, Grade,
-            (WinRate * 100).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture), Fits ? Lang.T("Mayhem.Fit") : "");
+            MayhemAugment.Percent(WinRate), Fits ? Lang.T("Mayhem.Fit") : "");
     }
 
     // The offered augments in the order to take them: best cached score first, with grade, win rate and kit fit.
-    // Heuristic: the score is arammeta's ranking, the fit only compares the augment text with the kit.
+    // Heuristic: the score is the cached percentile, the fit only compares the augment text with the kit.
     public static PickRow[] Pick(Augment[] offered, MayhemAugment[] pool, bool magic, bool physical) =>
         offered.Select(augment => (Augment: augment, Stat: pool.FirstOrDefault(stat => stat.Id == augment.Id)))
             .Where(row => row.Stat != null)

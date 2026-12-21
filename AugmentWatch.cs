@@ -38,13 +38,15 @@ public sealed class AugmentWatch(Func<(int Left, int Top, int Width, int Height,
     public sealed class Debounce(int repeats = 1, int clears = 2)
     {
         string last = "", shown = "";
+        AugmentReading[] displayed = [];
         int same;
 
         public bool Showing => shown != "";
 
         public AugmentReading[]? Feed(AugmentReading[] readings)
         {
-            var key = string.Join(",", readings.Select(r => r.Augment.Id).Order());
+            var ordered = readings.OrderBy(r => r.Bounds.X).ToArray();
+            var key = string.Join(",", ordered.Select(r => r.Augment.Id));
             same = key == last ? same + 1 : 1;
             last = key;
             if (readings.Length == 0)
@@ -53,22 +55,81 @@ public sealed class AugmentWatch(Func<(int Left, int Top, int Width, int Height,
                 shown = "";
                 return [];
             }
-            if (key == shown || same < repeats) return null;
+            if (same < repeats || key == shown && ordered.Zip(displayed).All(pair =>
+                Math.Abs(pair.First.Bounds.X + pair.First.Bounds.Width / 2 - pair.Second.Bounds.X - pair.Second.Bounds.Width / 2) < 24 &&
+                Math.Abs(pair.First.Bounds.Y - pair.Second.Bounds.Y) < 16)) return null;
+            displayed = ordered;
             shown = key;
-            return readings;
+            return ordered;
         }
     }
 
-    readonly Debounce debounce = new();
-    readonly AugmentReader.Titles titles = new();
-    int emptyReads;
-    byte[] pixels = [];
+    // Keep a hit only while its own lettering is unchanged. A reroll cannot inherit the old grade.
+    public sealed class Slots
+    {
+        Rect[] regions = [];
+        (ulong Left, ulong Right)[] fingerprints = [];
+        AugmentReading?[] hits = [];
+        public AugmentReading[] Readings => hits.OfType<AugmentReading>().DistinctBy(r => r.Augment.Id).ToArray();
 
-    public bool Active { get; set; }
+        public Rect[] Pending(BitmapSource band, Rect[] next, bool force)
+        {
+            if (!regions.SequenceEqual(next))
+            {
+                regions = next;
+                hits = new AugmentReading?[next.Length];
+                fingerprints = new (ulong, ulong)[next.Length];
+            }
+            var pending = new List<Rect>();
+            for (int i = 0; i < next.Length; i++)
+            {
+                var now = OfferLayout.Fingerprint(band, next[i]);
+                if (now == default || OfferLayout.Changed(fingerprints[i], now)) hits[i] = null;
+                if (hits[i] == null || force)
+                {
+                    fingerprints[i] = now;
+                    if (now != default) pending.Add(next[i]);
+                }
+            }
+            return pending.ToArray();
+        }
+
+        public Rect[] RetryRegions(Rect[] saved)
+        {
+            if (saved.Length != regions.Length) return [];
+            return saved.Where((s, i) => hits[i] == null && fingerprints[i] != default &&
+                Math.Abs(s.X + s.Width / 2 - regions[i].X - regions[i].Width / 2) < regions[i].Width * .15).ToArray();
+        }
+
+        public void Merge(AugmentReading[] readings, double scale)
+        {
+            foreach (var reading in readings)
+            {
+                var center = (reading.Bounds.X + reading.Bounds.Width / 2) * scale;
+                int slot = Array.FindIndex(regions, rect => center >= rect.Left && center <= rect.Right);
+                if (slot >= 0) hits[slot] = reading;
+            }
+        }
+    }
+
+    readonly AugmentReader.Titles titles = new();
+    volatile bool active;
+    int generation;
+    public int Generation => Volatile.Read(ref generation);
+    public void Recheck() => Interlocked.Increment(ref generation);
+    public bool Active
+    {
+        get => active;
+        set
+        {
+            if (active == value) return;
+            active = value;
+            Interlocked.Increment(ref generation);
+        }
+    }
     public bool Debug { get; set; }
-    // Regions the overlay draws over the game, in window DIP: masked out of the capture before OCR.
-    public Func<IEnumerable<Rect>>? OwnRegions { get; set; }
-    public Action<AugmentReading[]>? Cards { get; set; }
+    public Func<Rect[]>? OwnRegions { get; set; }
+    public Action<AugmentReading[], int>? Cards { get; set; }
     public Action<string>? Log { get; set; }
 
     public void Start()
@@ -86,126 +147,97 @@ public sealed class AugmentWatch(Func<(int Left, int Top, int Width, int Height,
     async Task Loop()
     {
         var pace = new Pace();
-        var next = DateTime.MinValue;
+        var cache = new Slots();
+        var debounce = new Debounce();
+        int seen = -1, absent = 0;
+        (int Width, int Height, double Scale, int Count, double Left) layout = default;
         var recheck = DateTime.MinValue;
-        int seenWidth = 0, seenHeight = 0;
-        bool? logged = null;
+        double delay = 250;
         while (!stop.IsCancellationRequested)
         {
             try
             {
-                var area = Active ? region() : null;
-                if (logged != (area != null))
+                await Task.Delay(TimeSpan.FromMilliseconds(delay), stop);
+                delay = 250;
+                int revision = Generation;
+                if (revision != seen)
                 {
-                    if (logged == true)
-                    {
-                        Log?.Invoke("watch: " + pace.Summary());
-                        pace.Reset();
-                    }
-                    logged = area != null;
-                    Log?.Invoke("watch: " + (area != null ? "reading the game window"
-                        : "idle (overlay off, game not focused, or not ARAM Mayhem)"));
+                    if (seen >= 0) Log?.Invoke("watch: " + pace.Summary());
+                    pace.Reset();
+                    layout = default;
+                    cache = new();
+                    debounce = new();
+                    absent = 0;
+                    seen = revision;
                 }
-                if (area is not { } window)
-                {
-                    await Task.Delay(250, stop);
-                    continue;
-                }
-                int bandTop = (int)(window.Height * AugmentReader.BandTop), bandHeight = (int)(window.Height * AugmentReader.BandHeight);
-                if (window.Width <= 0 || bandHeight <= 0)
-                {
-                    await Task.Delay(250, stop);
-                    continue;
-                }
-                // shortcut: OCR runs on a timer; the background animates, so frames never settle.
-                // Upgrade to card-frame detection (warm cream border) if the 250 ms OCR cost shows up in a real match.
-                if (DateTime.UtcNow < next)
-                {
-                    await Task.Delay(100, stop);
-                    continue;
-                }
-                // A known layout for this window size is reused; a new size starts from a full scan.
-                if (window.Width != seenWidth || bandHeight != seenHeight)
-                {
-                    seenWidth = window.Width;
-                    seenHeight = bandHeight;
-                    titles.Use(window.Width, bandHeight);
-                    Log?.Invoke($"watch: calibration for {window.Width}x{bandHeight}: {(titles.Calibrated ? titles.Count + " cards" : "none, scanning the whole band")}");
-                }
-                var band = AugmentReader.Capture(window.Left, window.Top + bandTop, window.Width, bandHeight);
-                var brightness = Brightness(band);
-                double interval = 250;
+                if (!Active || region() is not { } window || window.Width < 320 || window.Height < 200) continue;
+                int top = (int)(window.Height * AugmentReader.BandTop), height = (int)(window.Height * AugmentReader.BandHeight);
+                var band = AugmentReader.Capture(window.Left, window.Top + top, window.Width, height);
+                var buttons = AugmentReader.Capture(window.Left, window.Top + (int)(window.Height * OfferLayout.ButtonTop),
+                    window.Width, (int)(window.Height * OfferLayout.ButtonHeight));
                 if (Debug) Save(band);
-                if (brightness < 2) Log?.Invoke($"watch: black frame {window.Width}x{bandHeight} (exclusive fullscreen?)");
-                else
+                if (OwnRegions?.Invoke() is { Length: > 0 } own)
+                    band = AugmentReader.Mask(band, own.Select(r => new Rect(r.X * window.Scale, r.Y * window.Scale - top,
+                        r.Width * window.Scale, r.Height * window.Scale)));
+                var offer = OfferLayout.Detect(band, buttons, window.Height);
+                if (offer == null)
                 {
-                    // Our own badges sit inside the band: paint them out before reading.
-                    if (OwnRegions?.Invoke().ToArray() is { Length: > 0 } own)
-                        band = AugmentReader.Mask(band, own.Select(rect => new Rect(rect.X, rect.Y - bandTop / window.Scale, rect.Width, rect.Height)));
-                    // 2x at 1080p, more on smaller windows: the card titles are already large text.
-                    var upscale = Math.Clamp(2160.0 / window.Height, 1.5, 3);
-                    // Once the title strips are known, only a changed band (or a 5s recheck) is read again.
-                    var strips = titles.Calibrated ? titles.Fresh(band, DateTime.UtcNow >= recheck) : null;
-                    if (titles.Calibrated && strips == null) { }
-                    else
+                    if (++absent == 2)
                     {
-                        var clock = System.Diagnostics.Stopwatch.StartNew();
-                        var readings = strips == null
-                            ? await AugmentReader.ReadCards(band, window.Scale, stop, bandTop / window.Scale, upscale)
-                            : await AugmentReader.ReadTitles(band, strips, window.Scale, stop, bandTop / window.Scale, upscale);
-                        clock.Stop();
-                        pace.Record(clock.Elapsed.TotalMilliseconds, strips == null);
-                        interval = pace.Interval(readings.Length > 0);
-                        recheck = DateTime.UtcNow.AddSeconds(5);
-                        Log?.Invoke($"watch: {readings.Length} cards (brightness {brightness:0}, {(strips == null ? "whole band" : "titles")})");
-                        if (strips == null && readings.Length > 0)
-                        {
-                            titles.Calibrate(readings, window.Scale, bandTop, band.PixelWidth, band.PixelHeight);
-                            SaveTitles();
-                        }
-                        if (strips != null && readings.Length == 0 && ++emptyReads >= 2)
-                        {
-                            emptyReads = 0;
-                            if (titles.Alternate(window.Width, bandHeight)) Log?.Invoke("watch: trying another known card layout");
-                            else
-                            {
-                                titles.Clear();
-                                Log?.Invoke("watch: calibration dropped, next read scans the whole band");
-                            }
-                        }
-                        else if (readings.Length > 0) emptyReads = 0;
-                        if (debounce.Feed(readings) is { } cards) Cards?.Invoke(cards);
+                        cache = new();
+                        layout = default;
+                        debounce = new();
+                        Cards?.Invoke([], revision);
                     }
+                    if (absent >= 2) delay = 450;
+                    continue;
                 }
-                next = DateTime.UtcNow + TimeSpan.FromMilliseconds(interval);
-                await Task.Delay(250, stop);
+                absent = 0;
+                var current = (window.Width, window.Height, window.Scale, offer.Titles.Length, offer.Titles[0].Left);
+                if (layout != current)
+                {
+                    layout = current;
+                    cache = new();
+                    titles.Use(window.Width, height, offer.Titles.Length);
+                    recheck = DateTime.MinValue;
+                    Log?.Invoke($"watch: slots={offer.Titles.Length} visible={offer.Buttons} muted={offer.Muted} frames={offer.Frames}");
+                }
+                bool check = DateTime.UtcNow >= recheck;
+                var pending = cache.Pending(band, offer.Titles, check);
+                if (pending.Length > 0)
+                {
+                    var clock = System.Diagnostics.Stopwatch.StartNew();
+                    var upscale = Math.Clamp(2160.0 / window.Height, 1.5, 3);
+                    var found = await AugmentReader.ReadTitles(band, pending, window.Scale, stop, top / window.Scale, upscale);
+                    if (!Active || revision != Generation) continue;
+                    cache.Merge(found, window.Scale);
+                    if (found.Length < pending.Length && titles.Calibrated && check)
+                    {
+                        var missing = cache.RetryRegions(titles.Fresh(band, true)!);
+                        if (missing.Length > 0) cache.Merge(await AugmentReader.ReadTitles(band, missing, window.Scale,
+                            stop, top / window.Scale, upscale), window.Scale);
+                    }
+                    if (!Active || revision != Generation) continue;
+                    pace.Record(clock.Elapsed.TotalMilliseconds, false);
+                    if (check) recheck = DateTime.UtcNow.AddSeconds(5);
+                    if (Debug) Log?.Invoke($"watch: slots read={pending.Length} hits={found.Length} ms={clock.ElapsedMilliseconds} paddle={PaddleTitles.Failure ?? "ok"}");
+                }
+                var readings = cache.Readings;
+                if (readings.Length == offer.Titles.Length && !titles.Calibrated &&
+                    titles.Calibrate(readings, window.Scale, top, band.PixelWidth, band.PixelHeight)) SaveTitles();
+                if (debounce.Feed(readings) is { } cards) Cards?.Invoke(cards, revision);
+                delay = pace.Interval(readings.Length > 0);
             }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
-            catch (Exception ex) when (ex is InvalidOperationException or COMException or ExternalException)
+            catch (OperationCanceledException) when (stop.IsCancellationRequested) { return; }
+            catch (Exception ex) when (ex is InvalidOperationException or ExternalException or ArgumentException)
             {
                 Log?.Invoke("watch failed: " + ex.Message);
-                await Task.Delay(1000, stop);
+                Cards?.Invoke([], seen);
+                debounce = new();
+                cache = new();
+                delay = 1000;
             }
         }
-    }
-
-    // Cheap brightness over sampled pixels: a black band means the screen capture cannot see the game.
-    double Brightness(BitmapSource image)
-    {
-        int stride = image.PixelWidth * 4, size = stride * image.PixelHeight;
-        if (pixels.Length != size) pixels = new byte[size];
-        image.CopyPixels(pixels, stride, 0);
-        long sum = 0;
-        int count = 0;
-        for (int i = 0; i + 2 < pixels.Length; i += 64)
-        {
-            sum += pixels[i] + pixels[i + 1] + pixels[i + 2];
-            count += 3;
-        }
-        return count == 0 ? 0 : (double)sum / count;
     }
 
     void Save(BitmapSource image)

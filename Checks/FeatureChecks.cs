@@ -114,6 +114,9 @@ static class FeatureChecks
         augmentSession.Choose(offer[0].Augment.Id);
         Check(augmentSession.ChosenId == 0, "Clicking the chosen badge clears it");
         augmentSession.Choose(offer[1].Augment.Id);
+        augmentSession.CloseOffer();
+        Check(augmentSession.Readings.Length == 0 && augmentSession.View(null, pickPool).Badges.Length == 0 &&
+            augmentSession.ChosenId == offer[1].Augment.Id, "Late stats cannot resurrect a closed offer or erase a confirmed pick");
         augmentSession.Update(overlayMatch);
         Check(augmentSession.ChosenId == 0 && augmentSession.Readings.Length == 0 && augmentSession.View(overlayMatch, []).Hints == "",
             "A non-Mayhem match clears the session and its tips");
@@ -141,11 +144,16 @@ static class FeatureChecks
         Check(debounce.Feed([second]) is { Length: 1 }, "New offer replaces the shown one");
         Check(debounce.Feed([]) == null && debounce.Feed([]) is { Length: 0 } && !debounce.Showing,
             "Debounce clears after two empty reads");
+        var right = second with { Bounds = new Rect(310, 10, 100, 20) };
+        Check(debounce.Feed([first, right])?.Length == 2 && debounce.Feed([right, first]) == null &&
+            debounce.Feed([second, first with { Bounds = right.Bounds }])?.Length == 2,
+            "A slot swap refreshes badges; OCR enumeration order does not");
         var patient = new AugmentWatch.Debounce(2, 3);
         Check(patient.Feed([first]) == null && patient.Feed([first]) is { Length: 1 }, "Debounce can wait for a repeated read");
         Console.WriteLine("Overlay: DPI-scaled game window placement, next item, enemy summary and augment debounce.");
         var titleCache = new AugmentReader.Titles();
-        Check(!titleCache.Calibrated, "Title strips start uncalibrated: the first read scans the whole band");
+        Check(!titleCache.Calibrate([first, right], 1, 0, 500, 200) && !titleCache.Calibrated,
+            "Partial reads must not become a permanent two-slot layout");
         var bandPixels = new byte[400 * 200 * 4];
         var bandImage = BitmapSource.Create(400, 200, 96, 96, PixelFormats.Bgra32, null, bandPixels, 400 * 4);
         Check(titleCache.Fresh(bandImage) == null, "An uncalibrated band is not read by strips");
@@ -264,10 +272,85 @@ static class FeatureChecks
         var augmentCache = Path.Combine(Path.GetTempPath(), $"riftlive-augments-{Guid.NewGuid():N}.json");
         Check(MayhemAugment.Cached(augmentCache, 103) == null, "No cached Mayhem data before a prefetch");
         MayhemAugment.Store(augmentCache, 103, mayhem);
+        Check(!File.ReadAllText(augmentCache).Contains("\"Info\""),
+            "Mayhem cache must not serialize augment metadata or loaded WPF icons");
         Check(MayhemAugment.Cached(augmentCache, 103) is { Length: 2 } cached && cached[1].Name == mayhem[1].Name,
             "Cached Mayhem data comes back without a request");
         File.Delete(augmentCache);
+
+        const string raw = """[["103","{\"augments\":{\"1205\":{\"rank\":2,\"total\":5,\"win_rate\":null,\"pick_rate\":\"0.21\"}}}"],"16.24","2026-12-20"]""";
+        var syncFolder = Directory.CreateTempSubdirectory("riftlive-aramgg-").FullName;
+        try
+        {
+            int requests = 0;
+            Task Sync(string version, string body) => Aramgg.Sync(syncFolder, [103], version,
+                _ => { requests++; return Task.FromResult(body); }, default);
+            Sync("1", raw).GetAwaiter().GetResult();
+            Sync("1", raw).GetAwaiter().GetResult();
+            Check(requests == 1, "Same ARAMGG version costs no additional credits");
+            try { Sync("2", "[]").GetAwaiter().GetResult(); }
+            catch (JsonException) { }
+            Sync("1", raw).GetAwaiter().GetResult();
+            Check(requests == 2, "Failed update preserves the previous ARAMGG cache");
+            Sync("2", raw).GetAwaiter().GetResult();
+            Check(requests == 3, "New ARAMGG version refreshes missing data");
+
+            var calls = new List<string>();
+            var record = new { Champion = 103, Version = "2.1", Rows = Aramgg.Parse(raw, 103) };
+            Aramgg.StaticFeed Feed(string version, bool demo = false) => new(syncFolder, (path, _) =>
+            {
+                calls.Add(path);
+                return Task.FromResult(path == "manifest.json"
+                    ? JsonSerializer.Serialize(new { Version = version, Champions = new[] { 103 }, Demo = demo })
+                    : JsonSerializer.Serialize(record));
+            });
+            var staticFeed = Feed("2.1");
+            Check(!staticFeed.Poll(0, default).GetAwaiter().GetResult() && staticFeed.Poll(103, default).GetAwaiter().GetResult() &&
+                !staticFeed.Poll(103, default).GetAwaiter().GetResult() && calls.SequenceEqual(["manifest.json", "103.json"]),
+                "Startup fetches just metadata; repeated polls for one champion reuse the static cache");
+            var cacheFile = Path.Combine(syncFolder, "103.json");
+            var prior = File.ReadAllText(cacheFile);
+            calls.Clear();
+            Check(!Feed("2.1").Poll(103, default).GetAwaiter().GetResult() && calls.SequenceEqual(["manifest.json"]),
+                "A restart with the same version does not download champion data again");
+            calls.Clear();
+            Check(!Feed("demo-1", true).Poll(103, default).GetAwaiter().GetResult() && calls.SequenceEqual(["manifest.json"]),
+                "Public smoke-test stats cannot influence recommendations");
+            var offlineFeed = new Aramgg.StaticFeed(syncFolder, (_, _) => throw new HttpRequestException());
+            Check(!offlineFeed.Poll(103, default).GetAwaiter().GetResult() &&
+                !Feed("2.2").Poll(103, default).GetAwaiter().GetResult() && File.ReadAllText(cacheFile) == prior,
+                "Network loss and version skew preserve the last known good snapshot");
+        }
+        finally { Directory.Delete(syncFolder, true); }
+        var combined = MayhemAugment.ForOverlay(pickPool, Aramgg.Parse(raw, 103));
+        var cards = new AugmentSession();
+        cards.Offer([new(Augment.Find(1318)!, new Rect(0, 0, 10, 10)), new(Augment.Find(1205)!, new Rect(500, 0, 10, 10))]);
+        var cardView = cards.View(null, combined);
+        Check(cardView.Badges[0].Stat is { FromAramgg: false } &&
+            cardView.Badges[1] is { Priority: true, Stat: { FromAramgg: true, Score: 0.75, WinRate: null, PickRate: 0.21 } } &&
+            cardView.Picks.Contains("—") && cardView.Badges[1].Reading.Bounds.X == 500,
+            "Ranked cards preserve OCR positions, fallback and unknown win rates");
         string Fixture(string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
+        foreach (int count in new[] { 3, 4 })
+        {
+            var layout = Enumerable.Range(0, count).Select(i => new AugmentReading(
+                Augment.All[i] with { Icon = null }, new Rect(280 + i * 240, 320, 80, 18))).ToArray();
+            var localPool = MayhemAugment.ForOverlay(layout.Select((r, i) =>
+                new MayhemAugment(r.Augment.Id, "Gold", 200, 0.55, 0.14, -i)).ToArray(), []);
+            cards.Offer(layout);
+            var shown = cards.View(null, localPool).Badges;
+            Check(shown.Count(b => b.Priority) == 1 && shown[0].Stat.Score == 1 && shown[^1].Stat.Score == 0,
+                "Local rankings span 0–100 with a single priority");
+            foreach (var card in shown)
+            {
+                var badge = Overlay.CardBadge(card, 0.75, 1280, 720);
+                var x = System.Windows.Controls.Canvas.GetLeft(badge);
+                var y = System.Windows.Controls.Canvas.GetTop(badge);
+                Check(x + badge.DesiredSize.Width / 2 == card.Reading.Bounds.Left + 40 &&
+                    badge.DesiredSize.Width < 240 && y >= 0 && y + badge.DesiredSize.Height < 320,
+                    "WPF badges fit above three or four OCR titles without overlapping");
+            }
+        }
         var opggBuild = Meta.Parse(Meta.Unescape(Fixture("opgg-build-103-aram-mayhem.html")), 103, "aram-mayhem");
         Check(opggBuild.Id == 103 && opggBuild.Mode == "aram-mayhem" && opggBuild.Patch.Length > 0 &&
             opggBuild.Rows.Length > 0 && opggBuild.Rows.Any(row => row.Kind == "Core" && row.Items.Length > 0),
@@ -275,11 +358,28 @@ static class FeatureChecks
         var opggPros = Meta.ParsePros(Fixture("opgg-probuilds-103.html"), 103);
         Check(opggPros.Length > 0 && opggPros.All(row => row.Items.Length > 0) && opggPros.Any(row => row.Patch.Length > 0),
             "OP.GG pro build fixture parses into the same Recommendation shape");
+        var side = new OfferPanel();
+        side.Resources["IconRow"] = window.FindResource("IconRow");
+        side.Display(103, pickPool, opggBuild, true);
+        var sideList = (ItemsControl)side.FindName("AugmentList");
+        var sideItems = (ItemsControl)side.FindName("BuildList");
+        Check(sideList.Items.Count == 2 && sideItems.Items.Count == 0, "Overlay starts on champion augments");
+        ((ComboBox)side.FindName("Rarity")).SelectedIndex = 1;
+        Check(sideList.Items.Count == 1, "Overlay rarity filters champion augments");
+        ((RadioButton)side.FindName("BuildTab")).IsChecked = true;
+        side.Measure(new Size(290, 480));
+        side.Arrange(new Rect(0, 0, 290, 480));
+        Check(sideItems.Items.Count > 0 && sideList.Items.Count == 0, "Overlay item tab renders live advice");
+        side.Display(245, [], opggBuild, false);
+        Check(sideItems.Items.Count == 0, "Previous champion builds are never shown");
         var arammeta = MayhemAugment.Parse(Fixture("arammeta-103.json"));
         Check(arammeta.Length > 0 && arammeta.All(row => row.Games >= 100), "ARAMMeta fixture parses into augment stats");
         var aramkit = MayhemAugment.ParseAramkit(Fixture("aramkit-103-champion-details.json"));
         Check(aramkit.Length > 50 && aramkit.All(row => row.Games >= 100 && row.WinRate is > 0 and < 1),
             "ARAMKit fixture parses into augment stats");
+        foreach (var malformed in new Action[] { () => MayhemAugment.Parse("{}"), () => MayhemAugment.ParseAramkit("{}") })
+            try { malformed(); throw new Exception("Accepted a malformed augment response"); }
+            catch (JsonException) { }
         var merged = MayhemAugment.Merge(
             [new MayhemAugment(1, "Gold", 100, 0.55, 0.1, 0.9), new MayhemAugment(2, "Silver", 100, 0.52, 0.1, 0.5)],
             [new MayhemAugment(3, "Gold", 100, 0.53, 0.1, -1), new MayhemAugment(1, "Gold", 100, 0.6, 0.1, 0), new MayhemAugment(4, "Silver", 100, 0.51, 0.1, -2)]);
@@ -332,6 +432,80 @@ static class FeatureChecks
         Check(AugmentReader.Match("Dematerializ", "Silver")?.Name == "Dematerialize" && AugmentReader.Match("Dematerializ", "Gold") == null,
             "The card frame colour settles a close name");
         Check(AugmentReader.Match("Start") == null && AugmentReader.Match("Stat") == null, "Short ASCII names need a near-perfect read");
+        Check(AugmentReader.Match("bonus damage for every Master of Duality stack") == null &&
+            AugmentReader.Match("Master of Duality ADAPt") == null,
+            "Descriptions and two merged titles are not a single card");
+        foreach (var (slots, missing, vi) in new[] { (3, -1, false), (4, -1, false), (4, 1, false), (4, -1, true) })
+        {
+            var band = new Canvas { Width = 1600, Height = 234, Background = Brushes.Black };
+            string[] names = vi ? ["ADAPt", "Titan's Resolve", "Bread And Butter", "Overloaded"]
+                : ["ADAPt", "Master of Duality", "Dematerialize", "Goredrink"];
+            var regions = new AugmentReader.Titles();
+            var initial = new List<AugmentReading>();
+            for (int slot = 0; slot < slots; slot++)
+            {
+                var label = vi ? Augment.All.First(a => a.Name == names[slot]).Vietnamese : names[slot];
+                var text = new TextBlock { Text = label, FontSize = 23, Foreground = Brushes.White };
+                text.Measure(new Size(300, 50));
+                double center = 800 + (slot - (slots - 1) / 2.0) * 320;
+                Canvas.SetLeft(text, center - text.DesiredSize.Width / 2);
+                Canvas.SetTop(text, 80);
+                if (slot != missing) band.Children.Add(text);
+                initial.Add(new(Augment.All[slot], new Rect(center - 35, 350, 70, 28)));
+            }
+            band.Measure(new Size(1600, 234));
+            band.Arrange(new Rect(0, 0, 1600, 234));
+            var frame = new RenderTargetBitmap(1600, 234, 96, 96, PixelFormats.Pbgra32);
+            frame.Render(band);
+            frame.Freeze();
+            if (slots == 4)
+                Check(!regions.Calibrate(initial.Take(3).ToArray(), 1, 270, 1600, 234),
+                    "Three of four visible titles are not a centered three-card offer");
+            Check(regions.Calibrate(initial.ToArray(), 1, 270, 1600, 234), "Complete layout learned");
+            var expected = names.Take(slots).Where((_, i) => i != missing).ToArray();
+            var rawFrame = new byte[1600 * 234 * 4];
+            frame.CopyPixels(rawFrame, 1600 * 4, 0);
+            for (int i = 3; i < rawFrame.Length; i += 4) rawFrame[i] = 0;
+            var capture = BitmapSource.Create(1600, 234, 96, 96, PixelFormats.Bgra32, null, rawFrame, 1600 * 4);
+            var paddle = PaddleTitles.Read(capture, null, 1.5, 180, default, out int detected);
+            Check(detected == slots && paddle.Select(r => r.Augment.Name).SequenceEqual(expected),
+                $"PaddleOCR {slots} slots: {string.Join(", ", paddle.Select(r => r.Augment.Name))} {PaddleTitles.Failure}");
+            var buttons = new byte[1600 * 112 * 4];
+            BitmapSource ButtonBand() => BitmapSource.Create(1600, 112, 96, 96, PixelFormats.Bgra32, null, buttons, 6400);
+            Check(OfferLayout.Detect(frame, ButtonBand(), 900) == null, "Text alone cannot trigger automatic OCR");
+            for (int i = 0; i < slots; i++)
+            {
+                int x = (int)(800 + (i - (slots - 1) / 2.0) * 320);
+                for (int y = 69; y < (vi ? 70 : 90); y++)
+                    Array.Fill(buttons, (byte)(vi ? 40 : 128), (y * 1600 + x - 30) * 4, 60 * 4);
+            }
+            var gate = OfferLayout.Detect(frame, ButtonBand(), 900);
+            Check(gate?.Titles.Length == slots && gate.Buttons == slots && gate.Muted == (vi ? slots : 0),
+                $"Reroll gate detected {gate?.Titles.Length} slots, {gate?.Buttons} buttons, {gate?.Muted} muted");
+            var memory = new AugmentWatch.Slots();
+            var dirty = memory.Pending(frame, gate.Titles, false);
+            Check(dirty.Length == expected.Length, "Only readable slots need OCR");
+            var liveCards = AugmentReader.ReadTitles(frame, dirty, 1.5, default, 180, 2).GetAwaiter().GetResult();
+            memory.Merge(liveCards, 1.5);
+            Check(memory.Readings.Select(r => r.Augment.Name).SequenceEqual(expected) &&
+                memory.Pending(frame, gate.Titles, false).Length == 0, "Stable slots are reused at game DPI");
+            memory.Pending(frame, gate.Titles, true);
+            memory.Merge(liveCards.Skip(1).ToArray(), 1.5);
+            Check(memory.Readings.Length == expected.Length, "Intermittent OCR misses retain unchanged text");
+            var changed = AugmentReader.Mask(frame, [gate.Titles[0]]);
+            memory.Pending(changed, gate.Titles, false);
+            Check(memory.Readings.Select(r => r.Augment.Name).SequenceEqual(expected.Skip(1)) &&
+                memory.Pending(frame, gate.Titles, false).SequenceEqual(gate.Titles.Take(1)),
+                "Reroll clears only the changed slot and queues only its replacement");
+            var scan = AugmentReader.ReadCards(frame, 1.5, default, 180, 2).GetAwaiter().GetResult();
+            Check(scan.Select(r => r.Augment.Name).SequenceEqual(expected) && scan[0].Bounds.Y is >= 233 and < 250,
+                $"First OCR scan at 150% DPI: {string.Join(", ", scan.Select(r => r.Augment.Name))}");
+            var found = AugmentReader.ReadTitles(frame, regions.Fresh(frame), 1, default, 270, 2).GetAwaiter().GetResult();
+            Check(found.Select(r => r.Augment.Name).SequenceEqual(expected)
+                && found.Last().Bounds.X > 990 && found.All(r => r.Bounds.Y is >= 350 and < 380),
+                $"Stacked OCR {slots} slots after a longer reroll, with gaps: {string.Join(", ", found.Select(r => r.Augment.Name))}");
+        }
+        Console.WriteLine("PaddleOCR: Vietnamese and English titles, 3/4 slots, missing middle, 150% DPI passed.");
         var canvas = new Grid { Width = 1280, Height = 720, Background = Brushes.Black };
         canvas.Children.Add(new TextBlock
         {
@@ -413,6 +587,7 @@ static class FeatureChecks
         using var stub = new RosterClient();
         using var http = new HttpClient(stub) { BaseAddress = new Uri("https://127.0.0.1:1234/") };
         var api = new LeagueClient(http);
+        Check(api.GameLanguage(default).GetAwaiter().GetResult() == "vi", "OCR reads the game language independently of app language");
         var history = new History(api);
         history.Refresh(default).GetAwaiter().GetResult();
         Check(history.Stats.PlayerStats(34, 440).Contains("70% magic") && history.Stats.PlayerStats(34, 420) == "", "Champion damage by queue");
@@ -663,9 +838,14 @@ static class FeatureChecks
             ((ComboBox)saved.FindName("FlashSlot")).SelectedIndex = 2;
             ((ComboBox)saved.FindName("BuildStrategy")).SelectedIndex = 3;
             ((CheckBox)saved.FindName("CardStats")).IsChecked = false;
+            ((CheckBox)saved.FindName("OfferBadges")).IsChecked = false;
+            Check(Preferences.Load(file) is { OfferPanel: true, OfferBadges: false }, "Overlay toggles are independent");
+            ((CheckBox)saved.FindName("OfferPanel")).IsChecked = false;
             var prefs = Preferences.Load(file);
             Check(prefs.FocusOnLock && prefs.Spells && prefs.Build == 3 && prefs.Flash == 2 && !prefs.CardStats && !prefs.Runes, "Preference save");
             var restored = new MainWindow(file);
+            Check(((CheckBox)restored.FindName("OfferBadges")).IsChecked == false &&
+                ((CheckBox)restored.FindName("OfferPanel")).IsChecked == false, "Overlay settings survive a restart");
             Check(((CheckBox)restored.FindName("SpellSetting")).IsChecked == true &&
                 ((ComboBox)restored.FindName("FlashSlot")).SelectedIndex == 2, "Preference restore");
             saved.Close();
@@ -722,6 +902,7 @@ static class FeatureChecks
             object value = request.RequestUri.AbsolutePath switch
             {
                 "/lol-lobby/v2/lobby" => new { partyId = "party", members, localMember = members[0] },
+                "/riotclient/region-locale" => new { locale = "vi_VN" },
                 "/lol-gameflow/v1/gameflow-phase" => "InProgress",
                 "/lol-gameflow/v1/session" => new { gameData = new { gameId = 19, queue = new { id = Practice ? 3140 : Coop ? 890 : 1750 },
                     teamOne = members, playerChampionSelections = members } },

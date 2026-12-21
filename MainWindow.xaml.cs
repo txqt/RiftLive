@@ -33,6 +33,7 @@ public partial class MainWindow : Window
     readonly CancellationTokenSource stop = new();
     readonly LiveSession live;
     readonly Overlay overlay;
+    readonly Aramgg.StaticFeed? feed;
     readonly System.Windows.Threading.DispatcherTimer toastTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     MatchTracker tracker = new();
     Match? displayMatch;
@@ -51,6 +52,13 @@ public partial class MainWindow : Window
         InitializeComponent();
         live = new LiveSession(stop.Token);
         overlay = new Overlay(this);
+        if (preferences == Preferences.FilePath)
+        {
+            if (Environment.GetCommandLineArgs().Contains("--sync-aramgg") &&
+                Environment.GetEnvironmentVariable("ARAMGG_API_KEY") is { Length: > 0 } key)
+                _ = Aramgg.Refresh(key, stop.Token);
+            else feed = Aramgg.CreateFeed();
+        }
         toastTimer.Tick += (_, _) => { toastTimer.Stop(); ToastPanel.Visibility = Visibility.Collapsed; };
         Waiting.DataContext = Match.Parse(App.Read("demo.json"));
         PreviewKeyDown += FindKey;
@@ -110,6 +118,7 @@ public partial class MainWindow : Window
         long entered = -1, focused = -1;
         Draft.DraftUpdated += frame =>
         {
+            if (frame.Source == "aram-mayhem") _ = UpdateOverlayData(frame.Me?.ChampionId ?? 0);
             if (frame.GameId != entered)
             {
                 entered = frame.GameId;
@@ -202,6 +211,12 @@ public partial class MainWindow : Window
         }
     }
 
+    async Task UpdateOverlayData(int champion)
+    {
+        if (feed != null && await feed.Poll(champion, stop.Token) && !stop.IsCancellationRequested)
+            overlay.ReloadAugments(champion);
+    }
+
     async void Start(object? sender, EventArgs e)
     {
         ContentRendered -= Start;
@@ -242,6 +257,7 @@ public partial class MainWindow : Window
                     ShowResult();
                 }
                 if (!preview || match != null) Display(match);
+                _ = UpdateOverlayData(match?.Mode == "ARAM Mayhem" ? match.Me?.ChampionId ?? 0 : 0);
                 await Task.Delay(match == null ? 2500 : 1000, stop.Token);
             }
         }
@@ -306,7 +322,22 @@ public partial class MainWindow : Window
         }
         // Connect is synchronous: panes rebind before the first await.
         foreach (var e in live.Connect(api)) Handle(e);
+        if (phase == "InProgress") _ = ReadGameLanguage(api);
+        else AugmentReader.GameLanguage = null;
         foreach (var e in await live.Apply(phase, api)) Handle(e);
+    }
+
+    async Task ReadGameLanguage(LeagueClient api)
+    {
+        try
+        {
+            var language = await api.GameLanguage(stop.Token);
+            if (api == live.Client && !stop.IsCancellationRequested) AugmentReader.GameLanguage = language;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or OperationCanceledException or ObjectDisposedException)
+        {
+            // The bilingual dictionary still works if the client does not expose its locale.
+        }
     }
 
     Match Enrich(Match match, Roster game)
@@ -331,8 +362,9 @@ public partial class MainWindow : Window
 
     async Task LoadGuide(int champion, string? mode, int queue)
     {
+        var request = liveGuide;
         var advice = await LiveAdvice.Load(champion, mode, "", stop.Token, queue);
-        if (!stop.IsCancellationRequested) overlay.ShowAdvice(advice);
+        if (!stop.IsCancellationRequested && liveGuide == request) overlay.ShowAdvice(advice);
     }
 
     string Details(Roster game, int id, string? detail) => string.Join(" · ", new[] { detail,

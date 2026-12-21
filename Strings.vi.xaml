@@ -122,6 +122,13 @@
     <sys:String x:Key="Settings.StrategyWinRate">Tỷ lệ thắng cao nhất mỗi nhóm đồ</sys:String>
     <sys:String x:Key="Settings.StrategyPro">Pro · cùng bản và vai trò</sys:String>
     <sys:String x:Key="Settings.StrategyProEnemy">Pro đối đầu tướng đã lộ · cùng bản và vai trò</sys:String>
+    <sys:String x:Key="Settings.MayhemOverlay">Lớp phủ ARAM Mayhem</sys:String>
+    <sys:String x:Key="Settings.OfferBadges">Hiện chỉ số trên từng thẻ nâng cấp</sys:String>
+    <sys:String x:Key="Settings.OfferPanel">Bảng nâng cấp và trang bị (Ctrl+Shift+F)</sys:String>
+    <sys:String x:Key="Overlay.All">Tất cả bậc</sys:String>
+    <sys:String x:Key="Overlay.Interact">Ctrl+Shift+F · Tương tác</sys:String>
+    <sys:String x:Key="Overlay.Passive">Ctrl+Shift+F · Trả chuột cho game</sys:String>
+    <sys:String x:Key="Overlay.Empty">Chưa có dữ liệu</sys:String>
     <sys:String x:Key="Settings.ShareCard">Thẻ chia sẻ sau trận</sys:String>
     <sys:String x:Key="Settings.SavedHint">Lưu trên máy này cho mọi tài khoản. Tự nhập mặc định tắt. Đồ Pro không khớp thì dùng đồ đề xuất. Bộ đồ và trang ngọc của bạn không bao giờ bị xoá.</sys:String>
     <sys:String x:Key="Find.Hint">Tướng, trang bị, ngọc hoặc Riot ID (Tên#Tag) · Esc để đóng</sys:String>
@@ -746,7 +753,9 @@ Yếu hơn  /  chênh lệch, % thắng, số trận</sys:String>
     <sys:String x:Key="Mayhem.Reason.AugmentHeal">lõi của bạn hồi máu hoặc tạo khiên</sys:String>
     <sys:String x:Key="Mayhem.Reason.AugmentDefense">lõi của bạn thêm phòng thủ</sys:String>
     <sys:String x:Key="Mayhem.Chosen">Đã chọn: {0} · bấm lại badge để bỏ</sys:String>
-    <sys:String x:Key="Mayhem.PickLine">{0}. {1} · {2} · {3}% thắng{4}</sys:String>
+    <sys:String x:Key="Mayhem.CardStats">Thắng {0} · Chọn {1}</sys:String>
+    <sys:String x:Key="Mayhem.Priority">Ưu tiên</sys:String>
+    <sys:String x:Key="Mayhem.PickLine">{0}. {1} · {2} · {3} thắng{4}</sys:String>
     <sys:String x:Key="Mayhem.Fit"> · hợp với bộ kỹ năng</sys:String>
     <sys:String x:Key="Play.Members">Người chơi</sys:String>
     <sys:String x:Key="Play.Kick">Đuổi</sys:String>

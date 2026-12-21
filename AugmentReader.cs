@@ -31,8 +31,10 @@ public static class AugmentReader
 
     const int SRCCOPY = 0x00CC0020;
 
-    static readonly (string Normalized, Augment Augment)[] Index =
-        Augment.All.SelectMany(a => a.Names.Select(name => (Normalize(name), a))).ToArray();
+    public static volatile string? GameLanguage;
+    static readonly (string Normalized, Augment Augment, string Language)[] Index =
+        Augment.All.SelectMany(a => a.Names.Select(name => (Normalize(name), a, name == a.Name ? "en" : "vi")))
+            .DistinctBy(pair => pair.Item1).ToArray();
 
     public static BitmapSource Capture(int left, int top, int width, int height)
     {
@@ -86,11 +88,17 @@ public static class AugmentReader
         var value = Normalize(text);
         if (value.Length < 4) return null;
         // A name that appears whole is the strongest signal; two names fitting the same text means the read is unclear.
-        var contained = Rank(value).Where(c => c.Normalized.Length >= 4 && value.Contains(c.Normalized)).ToArray();
+        var contained = Index.Where(c => c.Normalized.Length >= 4 && value.Contains(c.Normalized))
+            .OrderByDescending(c => c.Normalized.Length).ToArray();
         if (contained.Length > 0)
-            return contained.Length == 1 || contained[0].Normalized.Length > contained[1].Normalized.Length ? contained[0].Augment : null;
+        {
+            var longest = contained[0];
+            return value.Length <= longest.Normalized.Length + 8 && contained.All(c => longest.Normalized.Contains(c.Normalized))
+                ? longest.Augment : null;
+        }
+        var folded = Fold(value);
         // Names that differ only by a classic OCR confusion are matched exactly, never scored.
-        if (FoldedIndex.FirstOrDefault(pair => pair.Folded == Fold(value)).Augment is { } aliased) return aliased;
+        if (FoldedIndex.FirstOrDefault(pair => pair.Folded == folded).Augment is { } aliased) return aliased;
         var ranked = Rank(value);
         if (ranked.Length == 0) return null;
         // A close second name means the text could be either: only an exact read above is trusted,
@@ -98,8 +106,11 @@ public static class AugmentReader
         if (ranked.Length > 1 && ranked[1].Distance - ranked[0].Distance < Margin)
         {
             var close = ranked.Where(candidate => candidate.Distance - ranked[0].Distance < Margin).ToArray();
-            var byRarity = frameRarity == null ? [] : close.Where(candidate => candidate.Augment.Rarity == frameRarity).ToArray();
-            return byRarity.Length == 1 ? byRarity[0].Augment : null;
+            var candidates = close.Where(c => frameRarity == null || c.Augment.Rarity == frameRarity).ToArray();
+            if (candidates.Length > 1 && GameLanguage is { } language)
+                candidates = candidates.Where(c => c.Language == language && c.Distance == ranked[0].Distance).ToArray();
+            if (candidates.Length != 1) return null;
+            ranked = candidates;
         }
         var best = ranked[0];
         var similarity = 1 - best.Distance / (double)Math.Max(1, Math.Max(value.Length, best.Normalized.Length));
@@ -110,12 +121,12 @@ public static class AugmentReader
     const int ShortAscii = 6, Margin = 2;
     const double ShortAsciiSimilarity = 0.9;
 
-    sealed record Candidate(string Normalized, Augment Augment, int Distance);
+    sealed record Candidate(string Normalized, Augment Augment, int Distance, string Language);
 
     // One entry per spelling: the augment list repeats some names under different ids.
     static Candidate[] Rank(string value) => Index
-        .DistinctBy(pair => pair.Normalized)
-        .Select(pair => new Candidate(pair.Normalized, pair.Augment, Distance(value, pair.Normalized)))
+        .Where(pair => Math.Abs(value.Length - pair.Normalized.Length) <= 4)
+        .Select(pair => new Candidate(pair.Normalized, pair.Augment, Distance(value, pair.Normalized), pair.Language))
         .OrderBy(candidate => candidate.Distance).ThenByDescending(candidate => candidate.Normalized.Length)
         .ToArray();
 
@@ -141,10 +152,9 @@ public static class AugmentReader
         return previous[b.Length];
     }
 
-    // Vietnamese reads English fine too, and the client may show Vietnamese augment names.
     static OcrEngine? Engine() => OcrEngine.AvailableRecognizerLanguages
-        .FirstOrDefault(l => l.LanguageTag.StartsWith("vi", StringComparison.OrdinalIgnoreCase)) is { } vietnamese
-        ? OcrEngine.TryCreateFromLanguage(vietnamese)
+        .FirstOrDefault(l => l.LanguageTag.StartsWith(GameLanguage ?? "vi", StringComparison.OrdinalIgnoreCase)) is { } preferred
+        ? OcrEngine.TryCreateFromLanguage(preferred)
         : OcrEngine.TryCreateFromUserProfileLanguages() ?? OcrEngine.TryCreateFromLanguage(new Language("en-US"));
 
     // Bounds are relative to the captured image, in device-independent units.
@@ -208,13 +218,20 @@ public static class AugmentReader
         // Learns the strips from a full-band reading; the reading's bounds are DIP, the band is physical pixels.
         public bool Calibrate(AugmentReading[] cards, double scale, int bandTop, int bandWidth, int bandHeight)
         {
-            strips = cards.Select(card =>
-            {
-                double width = card.Bounds.Width * scale, height = card.Bounds.Height * scale;
-                return Clamp(new Rect(card.Bounds.X * scale - width * 0.15, card.Bounds.Y * scale - bandTop - 4, width * 1.3, height + 8),
-                    bandWidth, bandHeight);
-            }).Where(strip => strip.Width >= 8 && strip.Height >= 8).ToArray();
-            if (Calibrated) known[Key(bandWidth, bandHeight, strips.Length)] = strips;
+            if (cards.Length is not (3 or 4)) return false;
+            var ordered = cards.OrderBy(card => card.Bounds.X).ToArray();
+            var centers = ordered.Select(c => (c.Bounds.X + c.Bounds.Width / 2) * scale).ToArray();
+            double pitch = (centers[^1] - centers[0]) / (cards.Length - 1);
+            if (pitch < 10 || Math.Abs((centers[0] + centers[^1]) / 2 - bandWidth / 2.0) > pitch * 0.3) return false;
+            for (int i = 1; i < centers.Length; i++)
+                if (Math.Abs(centers[i] - centers[i - 1] - pitch) > pitch * (cards.Length == 3 ? 0.25 : 0.4)) return false;
+            // A short title may reroll into a much longer one. Size the crop by slot, not spelling.
+            var layout = ordered.Select((card, i) =>
+                Clamp(new Rect(centers[i] - pitch * 0.43, card.Bounds.Y * scale - bandTop - 6,
+                    pitch * 0.86, card.Bounds.Height * scale + 12), bandWidth, bandHeight)).ToArray();
+            if (layout.Any(strip => strip.Width < 8 || strip.Height < 8)) return false;
+            strips = layout;
+            known[Key(bandWidth, bandHeight, strips.Length)] = strips;
             tried.Clear();
             last = long.MinValue;
             return Calibrated;
@@ -255,8 +272,8 @@ public static class AugmentReader
             {
                 if (!File.Exists(path)) return;
                 foreach (var (key, boxes) in JsonSerializer.Deserialize<Dictionary<string, double[][]>>(File.ReadAllText(path)) ?? [])
-                    if (boxes.Select(box => new Rect(box[0], box[1], box[2], box[3])).ToArray() is { Length: > 0 } layout)
-                        known[key] = layout;
+                    if (boxes is { Length: 3 or 4 } && boxes.All(b => b is { Length: 4 } && b[2] >= 8 && b[3] >= 8))
+                        known[key] = boxes.Select(b => new Rect(b[0], b[1], b[2], b[3])).OrderBy(r => r.X).ToArray();
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or IndexOutOfRangeException)
             {
@@ -319,79 +336,137 @@ public static class AugmentReader
     {
         var area = Clamp(card, image.PixelWidth, image.PixelHeight);
         if (area.Width < 10 || area.Height < 10) return null;
-        int stride = image.PixelWidth * 4;
-        var pixels = new byte[stride * image.PixelHeight];
-        image.CopyPixels(pixels, stride, 0);
         int inset = Math.Max(2, (int)(area.Width * 0.02));
+        int height = (int)area.Height - 2 * inset;
+        if (height <= 0) return null;
+        var pixels = new byte[height * 4];
         int silver = 0, gold = 0, samples = 0;
         // The vertical edges carry the frame colour; sample both sides top to bottom.
         foreach (int x in new[] { (int)area.Left + inset, (int)area.Right - inset - 1 })
-            for (int y = (int)area.Top + inset; y < area.Bottom - inset; y += 2)
+        {
+            image.CopyPixels(new Int32Rect(x, (int)area.Top + inset, 1, height), pixels, 4, 0);
+            for (int i = 0; i < pixels.Length; i += 8)
             {
-                int i = y * stride + x * 4;
                 int b = pixels[i], g = pixels[i + 1], r = pixels[i + 2];
                 int low = Math.Min(r, Math.Min(g, b)), high = Math.Max(r, Math.Max(g, b));
                 samples++;
                 if (low >= 96 && high <= 210 && high - low <= 12) silver++;
                 else if (r >= 130 && b >= 65 && r - g >= 18 && g - b >= 14 && r - b >= 40) gold++;
             }
+        }
         if (samples == 0) return null;
         if (silver >= samples * 0.9) return "Silver";
         if (gold >= samples * 0.9) return "Gold";
         return null;
     }
 
-    // Reads only the calibrated title strips: one OCR pass per strip instead of the whole band.
-    public static async Task<AugmentReading[]> ReadTitles(BitmapSource band, Rect[] strips, double scale, CancellationToken token,
+    public static Task<AugmentReading[]> ReadCards(BitmapSource band, double scale, CancellationToken token, double yOffset = 0, double upscale = 3) =>
+        ReadTitles(band, null, scale, token, yOffset, upscale);
+
+    public static async Task<AugmentReading[]> ReadTitles(BitmapSource band, Rect[]? strips, double scale, CancellationToken token,
         double yOffset = 0, double upscale = 3)
     {
-        var readings = new List<AugmentReading>();
-        // Cards sit side by side, so the title centres give the card width; the frame is sampled at its edges.
-        var centers = strips.Select(strip => strip.X + strip.Width / 2).OrderBy(x => x).ToArray();
-        double cardWidth = centers.Length > 1 ? (centers[^1] - centers[0]) / (centers.Length - 1) * 0.9
-            : strips.Length == 1 ? strips[0].Width * 2 : 0;
-        foreach (var strip in strips)
+        var paddle = PaddleTitles.Read(band, strips, scale, yOffset, token, out int slots);
+        if (slots > 0 && paddle.Length == slots) return paddle;
+        if (OcrEngine.AvailableRecognizerLanguages.Count == 0) return paddle;
+        var minGap = band.PixelWidth / scale * 0.10;
+        var fallback = strips == null
+            ? await WindowsBand(band, scale, token, yOffset, upscale)
+            : await WindowsTitles(band, strips, scale, token, yOffset, upscale);
+        if (paddle.Length == 0) return fallback;
+        static double Center(AugmentReading r) => r.Bounds.X + r.Bounds.Width / 2;
+        return paddle.Concat(fallback.Where(f => paddle.All(p => p.Augment.Id != f.Augment.Id &&
+            Math.Abs(Center(p) - Center(f)) > minGap && Math.Abs(p.Bounds.Y - f.Bounds.Y) < 16)))
+            .OrderBy(r => r.Bounds.X).ToArray();
+    }
+
+    // Stack the title crops so Windows OCR sees one isolated line per slot in a single call.
+    static async Task<AugmentReading[]> WindowsTitles(BitmapSource band, Rect[] strips, double scale, CancellationToken token,
+        double yOffset, double upscale)
+    {
+        var areas = strips.Select(s => Clamp(s, band.PixelWidth, band.PixelHeight))
+            .Where(s => s.Width >= 8 && s.Height >= 8).OrderBy(s => s.X).ToArray();
+        if (areas.Length == 0) return [];
+        int width = (int)areas.Max(a => a.Width), rowHeight = (int)areas.Max(a => a.Height) + 16;
+        int stride = width * 4;
+        var pixels = new byte[stride * rowHeight * areas.Length];
+        var bgra = band.Format == PixelFormats.Bgra32 ? band : new FormatConvertedBitmap(band, PixelFormats.Bgra32, null, 0);
+        var rarity = new string?[areas.Length];
+        for (int i = 0; i < areas.Length; i++)
         {
-            var area = Clamp(strip, band.PixelWidth, band.PixelHeight);
-            if (area.Width < 4 || area.Height < 4) continue;
-            var rarity = cardWidth > 0
-                ? FrameRarity(band, new Rect(area.X + area.Width / 2 - cardWidth / 2, area.Y, cardWidth, area.Height))
-                : null;
-            var cropped = new CroppedBitmap(band, new Int32Rect((int)area.X, (int)area.Y, (int)area.Width, (int)area.Height));
-            var scaled = new TransformedBitmap(cropped, new ScaleTransform(upscale, upscale));
-            foreach (var line in await Lines(scaled, scale * upscale, token))
-            {
-                if (Match(line.Text, rarity) is not { Id: > 0 } augment) continue;
-                readings.Add(new AugmentReading(augment,
-                    new Rect(area.X / scale + line.Bounds.X, area.Y / scale + yOffset + line.Bounds.Y, line.Bounds.Width, line.Bounds.Height)));
-            }
+            var area = areas[i];
+            var crop = new Int32Rect((int)area.X, (int)area.Y, (int)area.Width, (int)area.Height);
+            bgra.CopyPixels(crop, pixels, stride, stride * (i * rowHeight + 8));
+            rarity[i] = FrameRarity(bgra, area);
         }
-        return SameRow(readings.GroupBy(reading => reading.Augment.Id).Select(group => group.First()).ToArray());
+        // Light lettering on a dark card: suppress the background but retain anti-aliased edges.
+        for (int i = 0; i < pixels.Length; i += 4)
+        {
+            int luminance = (pixels[i] + 2 * pixels[i + 1] + pixels[i + 2]) / 4;
+            pixels[i] = pixels[i + 1] = pixels[i + 2] = (byte)Math.Clamp(2 * (200 - luminance), 0, 255);
+            pixels[i + 3] = 255;
+        }
+        var stack = BitmapSource.Create(width, rowHeight * areas.Length, 96, 96, PixelFormats.Bgra32, null, pixels, stride);
+        var scaled = new TransformedBitmap(stack, new ScaleTransform(upscale, upscale));
+        var lines = await Lines(scaled, upscale, token);
+        var readings = new List<AugmentReading>();
+        for (int i = 0; i < areas.Length; i++)
+        {
+            var area = areas[i];
+            double top = i * rowHeight + 8;
+            var parts = lines.Where(line => line.Bounds.Y + line.Bounds.Height / 2 >= top &&
+                line.Bounds.Y + line.Bounds.Height / 2 < top + area.Height).OrderBy(line => line.Bounds.X).ToArray();
+            if (parts.Length == 0 || Match(string.Join(" ", parts.Select(p => p.Text)), rarity[i]) is not { Id: > 0 } augment) continue;
+            var bounds = parts.Select(p => p.Bounds).Aggregate(Rect.Union);
+            readings.Add(new(augment, new Rect((area.X + bounds.X) / scale, (area.Y + bounds.Y - top) / scale + yOffset,
+                bounds.Width / scale, bounds.Height / scale)));
+        }
+        return readings.DistinctBy(r => r.Augment.Id).ToArray();
     }
 
     // Reads card names from a band already cropped to the offer area, upscaled so Windows OCR can read the text.
     // Bounds are device-independent units relative to the full game window; yOffset is the band top in those units.
-    public static async Task<AugmentReading[]> ReadCards(BitmapSource band, double scale, CancellationToken token, double yOffset = 0, double upscale = 3)
+    static async Task<AugmentReading[]> WindowsBand(BitmapSource band, double scale, CancellationToken token, double yOffset, double upscale)
     {
-        // Read the size before the await: the band bitmap belongs to this thread.
+        if (!band.IsFrozen) band = (BitmapSource)band.GetAsFrozen();
         double bandWidth = band.PixelWidth;
+        upscale = Math.Min(upscale, OcrEngine.MaxImageDimension / bandWidth);
         var scaled = new TransformedBitmap(band, new ScaleTransform(upscale, upscale));
         var lines = await Lines(scaled, scale * upscale, token);
-        return lines
-            .Where(line => line.Bounds.Height >= 14 && line.Bounds.X >= 0.12 * bandWidth / scale
-                && line.Bounds.X <= 0.88 * bandWidth / scale)
+        var matches = lines
+            .Where(line => line.Bounds.Height * scale >= Math.Max(9, band.PixelHeight * 0.045)
+                && line.Bounds.X >= 0.10 * bandWidth / scale && line.Bounds.X <= 0.90 * bandWidth / scale)
             .Select(line => (Text: line.Text, Bounds: new Rect(line.Bounds.X, line.Bounds.Y + yOffset, line.Bounds.Width, line.Bounds.Height)))
             .Select(line => (Augment: Match(line.Text), line.Bounds))
             .Where(line => line.Augment != null && line.Augment.Id > 0)
             .GroupBy(line => line.Augment!.Id)
             .Select(group => new AugmentReading(group.First().Augment!, group.First().Bounds))
-            .ToArray() is var cards ? SameRow(cards) : [];
+            .ToArray();
+        var cards = SameRow(matches);
+        if (cards.Length is 0 or >= 4) return cards;
+
+        // Try the centered 3/4-slot layouts only if the first pass left holes.
+        var centers = cards.Select(c => (c.Bounds.X + c.Bounds.Width / 2) * scale / bandWidth).ToArray();
+        var layouts = from count in new[] { 3, 4 }
+                      from pitch in new[] { 0.2, 0.1855 }
+                      let slots = Enumerable.Range(0, count).Select(i => 0.5 + (i - (count - 1) / 2.0) * pitch).ToArray()
+                      let error = centers.Max(x => slots.Min(slot => Math.Abs(x - slot)))
+                      orderby error
+                      select (slots, pitch, error);
+        var layout = layouts.First();
+        if (layout.error > 0.035 || cards.Length >= layout.slots.Length) return cards;
+        var top = (cards.Min(c => c.Bounds.Y) - yOffset) * scale - 8;
+        var height = cards.Max(c => c.Bounds.Height) * scale + 16;
+        var strips = layout.slots.Select(x => new Rect((x - layout.pitch * 0.43) * bandWidth, top,
+            layout.pitch * 0.86 * bandWidth, height)).ToArray();
+        var retry = await WindowsTitles(band, strips, scale, token, yOffset, upscale);
+        return retry.Length > cards.Length && cards.All(c => retry.Any(r => r.Augment.Id == c.Augment.Id)) ? retry : cards;
     }
 
     public static async Task<(string Text, Rect Bounds)[]> Lines(BitmapSource image, double scale, CancellationToken token)
     {
         var engine = Engine() ?? throw new InvalidOperationException(Lang.T("AugmentReader.NoOcr"));
-        var software = ToSoftwareBitmap(image);
+        using var software = ToSoftwareBitmap(image);
         var result = await engine.RecognizeAsync(software).AsTask(token).ConfigureAwait(false);
         var lines = new List<(string, Rect)>();
         foreach (var line in result.Lines)
@@ -422,7 +497,7 @@ public static class AugmentReader
             }
         }
         if (current.Count > best.Count) best = current;
-        return best.ToArray();
+        return best.OrderBy(r => r.Bounds.X).ToArray();
     }
 
     public static (Augment? Augment, int Distance) Nearest(string text)
@@ -430,7 +505,7 @@ public static class AugmentReader
         var value = Normalize(text);
         Augment? best = null;
         int bestDistance = int.MaxValue;
-        foreach (var (normalized, augment) in Index)
+        foreach (var (normalized, augment, _) in Index)
         {
             if (normalized.Length == 0) continue;
             int distance = Distance(value, normalized);

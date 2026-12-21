@@ -122,6 +122,13 @@
     <sys:String x:Key="Settings.StrategyWinRate">Highest win rate per item group</sys:String>
     <sys:String x:Key="Settings.StrategyPro">Pro · same patch and role</sys:String>
     <sys:String x:Key="Settings.StrategyProEnemy">Pro vs a revealed enemy · same patch and role</sys:String>
+    <sys:String x:Key="Settings.MayhemOverlay">ARAM Mayhem overlay</sys:String>
+    <sys:String x:Key="Settings.OfferBadges">Show stats above each augment card</sys:String>
+    <sys:String x:Key="Settings.OfferPanel">Augment and item panel (Ctrl+Shift+F)</sys:String>
+    <sys:String x:Key="Overlay.All">All rarities</sys:String>
+    <sys:String x:Key="Overlay.Interact">Ctrl+Shift+F · Interact</sys:String>
+    <sys:String x:Key="Overlay.Passive">Ctrl+Shift+F · Return to game</sys:String>
+    <sys:String x:Key="Overlay.Empty">No data yet</sys:String>
     <sys:String x:Key="Settings.ShareCard">Post-game share card</sys:String>
     <sys:String x:Key="Settings.SavedHint">Saved on this PC for all accounts. Imports start off. Pro items fall back to recommended if no match. Your own sets and rune pages are never deleted.</sys:String>
     <sys:String x:Key="Find.Hint">Champion, item, rune or Riot ID (Name#Tag) · Esc to close</sys:String>
@@ -746,7 +753,9 @@ Weak against  /  delta, win %, games</sys:String>
     <sys:String x:Key="Mayhem.Reason.AugmentHeal">your augment heals or shields</sys:String>
     <sys:String x:Key="Mayhem.Reason.AugmentDefense">your augment adds defense</sys:String>
     <sys:String x:Key="Mayhem.Chosen">Chosen: {0} · click the badge again to clear</sys:String>
-    <sys:String x:Key="Mayhem.PickLine">{0}. {1} · {2} · {3}% win{4}</sys:String>
+    <sys:String x:Key="Mayhem.CardStats">Win {0} · Pick {1}</sys:String>
+    <sys:String x:Key="Mayhem.Priority">Top pick</sys:String>
+    <sys:String x:Key="Mayhem.PickLine">{0}. {1} · {2} · {3} win{4}</sys:String>
     <sys:String x:Key="Mayhem.Fit"> · fits your kit</sys:String>
     <sys:String x:Key="Play.Members">Players</sys:String>
     <sys:String x:Key="Play.Kick">Kick</sys:String>

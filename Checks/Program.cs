@@ -31,6 +31,22 @@ class Program
     static void Run(string[] args)
     {
         var app = new App();
+        if (args.Contains("--ocr-layout"))
+        {
+            foreach (var path in args.Skip(Array.IndexOf(args, "--ocr-layout") + 1))
+            {
+                var source = BitmapDecoder.Create(new Uri(Path.GetFullPath(path)), BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
+                var frame = new FormatConvertedBitmap(source, PixelFormats.Bgr32, null, 0);
+                BitmapSource Band(double y, double h) => new CroppedBitmap(frame, new Int32Rect(0,
+                    (int)(frame.PixelHeight * y), frame.PixelWidth, (int)(frame.PixelHeight * h)));
+                var titles = Band(AugmentReader.BandTop, AugmentReader.BandHeight);
+                var layout = OfferLayout.Detect(titles, Band(OfferLayout.ButtonTop, OfferLayout.ButtonHeight), frame.PixelHeight);
+                var timer = System.Diagnostics.Stopwatch.StartNew();
+                var labels = layout == null ? [] : AugmentReader.ReadTitles(titles, layout.Titles, 1, default).GetAwaiter().GetResult();
+                Console.WriteLine($"{Path.GetFileName(path)}: slots={layout?.Titles.Length ?? 0} buttons={layout?.Buttons} muted={layout?.Muted} frames={layout?.Frames} ids={string.Join(',', labels.Select(c => c.Augment.Id))} time={timer.ElapsedMilliseconds}ms");
+            }
+            return;
+        }
         if (args.Contains("--ocr-file"))
         {
             var path = args[Array.IndexOf(args, "--ocr-file") + 1];

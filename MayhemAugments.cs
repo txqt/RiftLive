@@ -7,12 +7,12 @@ using System.Text.RegularExpressions;
 namespace RiftLive;
 
 // arammeta.com publishes per-champion ARAM Mayhem augment performance as public JSON.
-public record MayhemAugment(int Id, string Rarity, int Games, double WinRate, double PickRate, double Score)
+public record MayhemAugment(int Id, string Rarity, int Games, double? WinRate, double? PickRate, double Score, bool FromAramgg = false)
 {
     public Augment? Info => Augment.Find(Id);
     public string Name => Info?.Name ?? Lang.T("Augment.Number", Id);
     public string Color => Info?.Color ?? Palette.Hex("Accent.Neutral");
-    static string Percent(double value) => (value * 100).ToString("0.0", CultureInfo.InvariantCulture) + "%";
+    public static string Percent(double? value) => value is double rate ? (rate * 100).ToString("0.0", CultureInfo.InvariantCulture) + "%" : "—";
     // Absolute grade from this augment's place in the champion's pool, not from the current offer.
     public string Grade(IReadOnlyCollection<MayhemAugment> pool)
     {
@@ -36,10 +36,10 @@ public record MayhemAugment(int Id, string Rarity, int Games, double WinRate, do
         MayhemAugment[]? primary = null;
         Exception? last = null;
         try { primary = await LoadArammeta(championId, token); }
-        catch (Exception ex) when (!token.IsCancellationRequested && ex is HttpRequestException or JsonException or TaskCanceledException) { last = ex; }
+        catch (Exception ex) when (!token.IsCancellationRequested) { last = ex; }
+        // A failed second source must never throw away a good first one: the champion then keeps its stats.
         try { return primary == null ? await LoadAramkit(championId, token) : Merge(primary, await LoadAramkit(championId, token)); }
-        catch (Exception ex) when (!token.IsCancellationRequested &&
-            ex is HttpRequestException or JsonException or TaskCanceledException or FormatException)
+        catch (Exception ex) when (!token.IsCancellationRequested)
         {
             if (primary != null) return primary;
             throw last ?? ex;
@@ -81,13 +81,18 @@ public record MayhemAugment(int Id, string Rarity, int Games, double WinRate, do
     public static MayhemAugment[] ParseAramkit(string json)
     {
         using var doc = JsonDocument.Parse(json);
+        if (!doc.RootElement.TryGetProperty("augments", out var augments) || augments.ValueKind != JsonValueKind.Object ||
+            !augments.TryGetProperty("all", out var all) || all.ValueKind != JsonValueKind.Array) throw new JsonException();
         var rows = new List<MayhemAugment>();
-        foreach (var item in doc.RootElement.GetProperty("augments").GetProperty("all").EnumerateArray())
+        foreach (var item in all.EnumerateArray())
         {
-            int id = item.GetProperty("id").GetInt32(), games = item.GetProperty("sampleCount").GetInt32();
+            if (item.ValueKind != JsonValueKind.Object || !item.TryGetProperty("id", out var id) || !id.TryGetInt32(out int augment) ||
+                !item.TryGetProperty("sampleCount", out var sample) || !sample.TryGetInt32(out int games) ||
+                !item.TryGetProperty("winRate", out var win) || !win.TryGetDouble(out double winRate) ||
+                !item.TryGetProperty("pickRate", out var pick) || !pick.TryGetDouble(out double pickRate) ||
+                !item.TryGetProperty("rank", out var rank) || !rank.TryGetInt32(out int place)) continue;
             if (games < 100) continue;
-            rows.Add(new(id, Augment.Find(id)?.Rarity ?? "", games, item.GetProperty("winRate").GetDouble(),
-                item.GetProperty("pickRate").GetDouble(), -item.GetProperty("rank").GetInt32()));
+            rows.Add(new(augment, Augment.Find(augment)?.Rarity ?? "", games, winRate, pickRate, -place));
         }
         return rows.OrderByDescending(row => row.Score).ToArray();
     }
@@ -110,8 +115,10 @@ public record MayhemAugment(int Id, string Rarity, int Games, double WinRate, do
     {
         using var doc = JsonDocument.Parse(json);
         var rows = new List<MayhemAugment>();
-        foreach (var group in doc.RootElement.GetProperty("top").EnumerateObject())
+        if (!doc.RootElement.TryGetProperty("top", out var top) || top.ValueKind != JsonValueKind.Object) throw new JsonException();
+        foreach (var group in top.EnumerateObject())
         {
+            if (group.Value.ValueKind != JsonValueKind.Array) continue;
             var rarity = group.Name switch { "kGold" => "Gold", "kPrismatic" => "Prismatic", _ => "Silver" };
             foreach (var item in group.Value.EnumerateArray())
             {
@@ -127,9 +134,33 @@ public record MayhemAugment(int Id, string Rarity, int Games, double WinRate, do
 
     record Entry(DateTimeOffset Saved, MayhemAugment[] Rows);
 
+    // Persist only stats, not computed display properties like Info and its WPF icon.
+    static readonly JsonSerializerOptions CacheJson = new() { IgnoreReadOnlyProperties = true };
+
     static readonly HashSet<int> Fetching = [];
 
-    public static MayhemAugment[]? Cached(int championId) => Cached(CachePath, championId);
+    // Why the last prefetch stored nothing; the overlay logs it next to the augment pool.
+    public static string? LastError { get; private set; }
+
+    public static MayhemAugment[] Cached(int championId) =>
+        ForOverlay(Cached(CachePath, championId) ?? [], Aramgg.Cached(championId));
+
+    public static MayhemAugment[] ForOverlay(MayhemAugment[] local, Aramgg.Stat[] remote)
+    {
+        // Local sources use different score units, including negative ranks.
+        var rows = new Dictionary<int, MayhemAugment>();
+        foreach (var row in local)
+        {
+            var better = local.Count(other => other.Score > row.Score);
+            rows[row.Id] = row with { Score = 1 - better / (double)Math.Max(1, local.Length - 1) };
+        }
+        foreach (var stat in remote)
+        {
+            var score = 1 - (stat.Rank - 1) / (double)Math.Max(1, stat.Total - 1);
+            rows[stat.Id] = new(stat.Id, Augment.Find(stat.Id)?.Rarity ?? "", stat.Games, stat.Win, stat.Pick, score, true);
+        }
+        return rows.Values.OrderByDescending(row => row.Score).ToArray();
+    }
 
     public static MayhemAugment[]? Cached(string path, int championId) =>
         Read(path).TryGetValue(championId.ToString(CultureInfo.InvariantCulture), out var entry) ? entry.Rows : null;
@@ -138,7 +169,7 @@ public record MayhemAugment(int Id, string Rarity, int Games, double WinRate, do
     {
         var cache = Read(path);
         cache[championId.ToString(CultureInfo.InvariantCulture)] = new Entry(DateTimeOffset.UtcNow, rows);
-        File.WriteAllText(path, JsonSerializer.Serialize(cache));
+        File.WriteAllText(path, JsonSerializer.Serialize(cache, CacheJson));
     }
 
     // A broken or missing cache is the same as no cache: the next prefetch fills it.
@@ -166,9 +197,10 @@ public record MayhemAugment(int Id, string Rarity, int Games, double WinRate, do
             if (Read(CachePath).TryGetValue(championId.ToString(CultureInfo.InvariantCulture), out var entry) &&
                 DateTimeOffset.UtcNow - entry.Saved < TimeSpan.FromHours(hours)) return;
             Store(CachePath, championId, await Load(championId, token));
+            LastError = null;
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-        catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException or IOException or UnauthorizedAccessException) { }
+        catch (Exception ex) { LastError = ex.GetType().Name + ": " + ex.Message; }
         finally { Fetching.Remove(championId); }
     }
 }

@@ -6,14 +6,15 @@ draft advice, live match info and post-game results in one window.
 
 ![Rift Live main window](screenshot.png)
 
-## Requirements
+## Download for Windows x64
 
-- Windows 10/11
-- [.NET 8 SDK](https://dotnet.microsoft.com/download)
-- League of Legends client (for live features)
-- A Riot API key (optional; needed for Riot API features)
+Download **RiftLive-win-x64.zip** from the [latest release](https://github.com/txqt/RiftLive/releases/latest), extract the whole folder, and open `RiftLive.exe` on Windows 10/11. Keep the DLLs and `OcrModel` beside the executable. The ZIP includes .NET 8; no SDK, Python or ARAMGG key is required.
 
-## Build and run
+Run the League of Legends client for live features. A personal Riot API key is optional for Riot API features only.
+
+## Build from source
+
+Install the [.NET 8 SDK](https://dotnet.microsoft.com/download) on Windows.
 
 ```
 dotnet build RiftLive.csproj
@@ -26,11 +27,44 @@ Checks (console test suite):
 dotnet run --project Checks/Checks.csproj
 ```
 
+## Augment OCR
+
+In Settings → ARAM Mayhem overlay, the top badges and side panel can be enabled
+independently. The panel appears on an offer or while interacting. Ctrl+Shift+F
+toggles mouse interaction for picking a badge, filtering augments by rarity and
+browsing item builds. Ctrl+Shift+O toggles the overlay.
+
+RiftLive reads Mayhem card titles locally with PaddleOCR (PP-OCRv5 mobile detection
+and Latin recognition)
+via ONNX Runtime. Keep `OcrModel` next to the executable. No Python installation,
+model download at startup, or remote screenshot processing is needed. Windows OCR
+is the fallback for missing titles or an unavailable model. Build the self-contained Windows
+x64 version with `dotnet publish RiftLive.csproj -c Release -r win-x64 --self-contained true`.
+Model source and license are in `OcrModel/NOTICE.txt` and `OcrModel/LICENSE`.
+
 ## Riot API key
 
 Keys are never stored in the repo. They live in
 `%LOCALAPPDATA%\RiftLive\.env` as `RIOT_API_KEY=RGAPI-...`, written from the app's
 settings window. Get a key at https://developer.riotgames.com.
+
+## Optional ARAMGG overlay data
+
+The normal client needs no ARAMGG key. It checks the configured static site's
+manifest at startup and hourly, fetching a changed champion file only in Mayhem
+draft or play. The URL contains the champion ID, not a player ID. A missing or
+invalid release preserves the local cache in `%LOCALAPPDATA%\RiftLive\aramgg`.
+A private Cloudflare Worker syncs [ARAMGG](https://aramgg.com/) statistics daily
+from 07:15 Vietnam time. It triggers a GitHub job to publish complete updates
+as [static files](https://riftlive-data.hovanthanh12102002.workers.dev/manifest.json).
+The app ignores synthetic demo data and can use ARAMMeta and ARAMKit when
+ARAMGG data is unavailable. Scores are rank percentiles, not win chances.
+
+For a personal full sync only, set the environment variable `ARAMGG_API_KEY` to
+your [developer key](https://data.dtodo.cn/developer.html?locale=en) and launch
+with `--sync-aramgg`. This bypasses the static feed and can use one credit for
+each uncached champion per version. Never commit or distribute a key.
+See [static data publishing](backend/README.md) for operator setup.
 
 ## Data sources
 
