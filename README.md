@@ -17,8 +17,8 @@ Run the League of Legends client for live features. A personal Riot API key is o
 Install the [.NET 8 SDK](https://dotnet.microsoft.com/download) on Windows.
 
 ```
-dotnet build RiftLive.csproj
-dotnet run --project RiftLive.csproj
+dotnet build src/RiftLive.csproj
+dotnet run --project src/RiftLive.csproj
 ```
 
 Checks (console test suite):
@@ -39,8 +39,8 @@ and Latin recognition)
 via ONNX Runtime. Keep `OcrModel` next to the executable. No Python installation,
 model download at startup, or remote screenshot processing is needed. Windows OCR
 is the fallback for missing titles or an unavailable model. Build the self-contained Windows
-x64 version with `dotnet publish RiftLive.csproj -c Release -r win-x64 --self-contained true`.
-Model source and license are in `OcrModel/NOTICE.txt` and `OcrModel/LICENSE`.
+x64 version with `dotnet publish src/RiftLive.csproj -c Release -r win-x64 --self-contained true`.
+Model source and license are in `src/OcrModel/NOTICE.txt` and `src/OcrModel/LICENSE`.
 
 ## Riot API key
 

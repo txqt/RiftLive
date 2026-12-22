@@ -16,6 +16,5 @@
     <!-- Riot Data Dragon: https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Ahri_0.jpg -->
     <Resource Include="Portraits\Ahri_0.jpg" />
     <Resource Include="Fonts\*.ttf;Fonts\OFL.txt" />
-    <Compile Remove="Checks\**" />
   </ItemGroup>
 </Project>

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import worker from './cron.mjs'
 
-const ids = Object.keys(JSON.parse(readFileSync(new URL('../Guide/champion-ids.json', import.meta.url)))).map(Number)
+const ids = Object.keys(JSON.parse(readFileSync(new URL('../src/Guide/champion-ids.json', import.meta.url)))).map(Number)
 
 function fixture(t) {
   t.mock.method(console, 'log', () => {})

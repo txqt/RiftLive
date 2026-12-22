@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { prepare } from './sync.mjs'
 
-const ids = Object.keys(JSON.parse(readFileSync(new URL('../Guide/champion-ids.json', import.meta.url)))).map(Number)
+const ids = Object.keys(JSON.parse(readFileSync(new URL('../src/Guide/champion-ids.json', import.meta.url)))).map(Number)
 const row = { Id: 1205, Rank: 1, Total: 5, Win: null, Pick: 0.1, Games: 12 }
 const read = name => name === 'sync/complete.json' ? { Version: '16.24.3', Champions: ids, private: true } :
   { Champion: Number(name.match(/\/(\d+)\.json$/)[1]), Version: '16.24.3', Rows: [{ ...row, raw: 'discard' }] }

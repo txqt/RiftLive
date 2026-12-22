@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 
-const ids = Object.keys(JSON.parse(readFileSync(new URL('../Guide/champion-ids.json', import.meta.url)))).map(Number)
+const ids = Object.keys(JSON.parse(readFileSync(new URL('../src/Guide/champion-ids.json', import.meta.url)))).map(Number)
 
 export function prepare(read, directory, requestedVersion) {
   const manifest = read('sync/complete.json')
