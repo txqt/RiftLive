@@ -226,6 +226,11 @@ static class FeatureChecks
         Check(!Overlay.MayShow(true, true, false, false) && Overlay.MayShow(true, true, false, true) &&
             !Overlay.MayShow(false, true, false, true) && !Overlay.MayShow(true, false, false, true) && Overlay.MayShow(true, false, true, true),
             "The overlay window is only shown with content");
+        Check(Overlay.MayShow(true, false, false, true, uncoveredOffer: true) &&
+            !Overlay.MayShow(true, false, false, true, uncoveredOffer: false) &&
+            !Overlay.MayShow(false, false, false, true, uncoveredOffer: true) &&
+            !Overlay.MayShow(true, false, false, false, uncoveredOffer: true),
+            "The first visible Mayhem offer needs no focus event; covered, disabled or empty overlays stay hidden");
         var clock = new MayhemAdvice.ElixirClock();
         clock.Update(600, 1200, "BUY NOW");
         Check(clock.DrunkAt == null, "No drink time before the gold is spent");

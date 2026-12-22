@@ -26,6 +26,14 @@ public partial class Overlay : Window
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd, out NativeRect rect);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hwnd);
+    [StructLayout(LayoutKind.Sequential)] struct NativePoint(int x, int y) { public int X = x, Y = y; }
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(NativePoint point, uint flags);
+    [DllImport("user32.dll")] static extern bool IntersectRect(out NativeRect result, in NativeRect a, in NativeRect b);
+    delegate bool EnumWindowProc(IntPtr hwnd, IntPtr state);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EnumWindowProc callback, IntPtr state);
+    const int DWMWA_CLOAKED = 14;
+    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out int value, int size);
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] static extern IntPtr GetWindowLongPtr(IntPtr hwnd, int index);
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] static extern IntPtr SetWindowLongPtr(IntPtr hwnd, int index, IntPtr value);
     [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr hwnd);
@@ -135,7 +143,7 @@ public partial class Overlay : Window
             if (pressed && Down(VK_CONTROL) && Down(VK_SHIFT))
             {
                 if (key == VK_O && !toggleRegistered) { enabled = !enabled; Follow(); }
-                if (key == VK_F && !fHeld && enabled && watch.Active)
+                if (key == VK_F && !fHeld && enabled && watch.Active && GameFocused(GameWindow(), GetForegroundWindow()))
                 {
                     fHeld = true;
                     ApplyMode(!interactive);
@@ -220,7 +228,8 @@ public partial class Overlay : Window
     });
 
     // A visible empty window is exactly what costs frames, so there must be something to draw.
-    public static bool MayShow(bool enabled, bool focused, bool interactive, bool content) => enabled && content && (focused || interactive);
+    public static bool MayShow(bool enabled, bool focused, bool interactive, bool content, bool uncoveredOffer = false) =>
+        enabled && content && (focused || interactive || uncoveredOffer);
 
     bool HasOverlayContent => Panel.Visibility == Visibility.Visible || Badges.Children.Count > 0 || Guide.Visibility == Visibility.Visible;
 
@@ -318,7 +327,8 @@ public partial class Overlay : Window
     {
         var game = GameWindow();
         Log($"read: game={game != IntPtr.Zero} match={(match != null)} me={(match?.Me != null)} mode={match?.Mode}");
-        if (reading || !watch.Active || game == IntPtr.Zero || match?.Me == null || !GetWindowRect(game, out var rect)) return;
+        if (reading || !watch.Active || match?.Me == null ||
+            !VisibleGame(game, GetForegroundWindow(), false, out var rect, out _)) return;
         reading = true;
         int revision = offerRevision, generation = watch.Generation;
         Hint.Text = Lang.T("Overlay.ReadingCards");
@@ -451,7 +461,7 @@ public partial class Overlay : Window
     (int Left, int Top, int Width, int Height, double Scale)? GameRegion()
     {
         var game = GameWindow();
-        if (game == IntPtr.Zero || !GetWindowRect(game, out var rect) || rect.Right <= rect.Left || rect.Bottom <= rect.Top) return null;
+        if (!VisibleGame(game, GetForegroundWindow(), true, out var rect, out _)) return null;
         var dpi = GetDpiForWindow(game);
         return (rect.Left, rect.Top, rect.Right - rect.Left, rect.Bottom - rect.Top, dpi > 0 ? dpi / 96.0 : 1);
     }
@@ -496,35 +506,62 @@ public partial class Overlay : Window
         return game != IntPtr.Zero ? game : FindWindow(null, "League of Legends (TM) Client");
     }
 
+    static bool GameFocused(IntPtr game, IntPtr foreground)
+    {
+        if (game == IntPtr.Zero || foreground == IntPtr.Zero) return false;
+        if (game == foreground) return true;
+        GetWindowThreadProcessId(game, out var gameProcess);
+        GetWindowThreadProcessId(foreground, out var foregroundProcess);
+        return gameProcess != 0 && gameProcess == foregroundProcess;
+    }
+
+    bool VisibleGame(IntPtr game, IntPtr foreground, bool allowUnfocused, out NativeRect rect, out bool focused)
+    {
+        rect = default;
+        focused = false;
+        if (game == IntPtr.Zero || !IsWindowVisible(game) || IsIconic(game) || !GetWindowRect(game, out rect) ||
+            rect.Right <= rect.Left || rect.Bottom <= rect.Top) return false;
+        focused = GameFocused(game, foreground);
+        return focused || allowUnfocused && Uncovered(game, rect);
+    }
+
+    // League can display the first offer long before it regains focus. GDI reads the desktop,
+    // so only use this fallback if the whole game is on-screen and nothing else covers it.
+    bool Uncovered(IntPtr game, NativeRect area)
+    {
+        var monitor = MonitorFromPoint(new(area.Left, area.Top), 0);
+        if (monitor == IntPtr.Zero || monitor != MonitorFromPoint(new(area.Right - 1, area.Bottom - 1), 0) ||
+            DwmGetWindowAttribute(game, DWMWA_CLOAKED, out var hidden, sizeof(int)) != 0 || hidden != 0) return false;
+
+        bool reachedGame = false;
+        EnumWindows((window, state) =>
+        {
+            if (window == game) { reachedGame = true; return false; }
+            if (window == hotkeyWindow || !IsWindowVisible(window) || IsIconic(window)) return true;
+            if (!GetWindowRect(window, out var bounds)) return false;
+            return !IntersectRect(out _, area, bounds) ||
+                DwmGetWindowAttribute(window, DWMWA_CLOAKED, out var cloaked, sizeof(int)) == 0 && cloaked != 0;
+        }, IntPtr.Zero);
+        return reachedGame;
+    }
+
     void Follow()
     {
         var game = GameWindow();
         var foreground = GetForegroundWindow();
-        GetWindowThreadProcessId(game, out var gameProcess);
-        GetWindowThreadProcessId(foreground, out var foregroundProcess);
-        bool focused = game != IntPtr.Zero && IsWindowVisible(game) &&
-            (foreground == game || gameProcess != 0 && gameProcess == foregroundProcess);
-        // The augment watcher only runs while the game is in front and the mode has augment offers.
-        bool active = enabled && focused && augmentsFor > 0 && (showBadges || showPanel);
-        if (watch.Active && !active)
-        {
-            if (interactive) ApplyMode(false);
-            CloseOffer();
-        }
+        bool offers = enabled && augmentsFor > 0 && (showBadges || showPanel);
+        bool visible = VisibleGame(game, foreground, offers, out var rect, out var focused);
+        bool active = offers && visible;
+        if (interactive && (!active || !focused)) ApplyMode(false);
+        if (watch.Active && !active) CloseOffer();
         watch.Active = active;
-        if (match?.Me == null || !MayShow(enabled, focused, interactive, HasOverlayContent))
+        if (match?.Me == null || !MayShow(enabled, focused, interactive, HasOverlayContent, active && session.Readings.Length > 0))
         {
             if (IsVisible)
             {
                 Log($"hide: enabled={enabled} match={match != null} me={match?.Me != null} game={game != IntPtr.Zero} focused={focused} content={HasOverlayContent} foreground=0x{foreground:X}");
                 Hide();
             }
-            return;
-        }
-        GetWindowRect(game, out var rect);
-        if (rect.Right <= rect.Left || rect.Bottom <= rect.Top)
-        {
-            if (IsVisible) Hide();
             return;
         }
         var dpi = GetDpiForWindow(game);

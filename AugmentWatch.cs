@@ -5,7 +5,7 @@ using System.Windows.Media.Imaging;
 
 namespace RiftLive;
 
-// Watches the augment offer cards while the game window is in front.
+// Watches augment offers while the overlay can safely capture the game window.
 // It only reads the screen (GDI capture of the offer band) and public augment data; it never touches the game process.
 public sealed class AugmentWatch(Func<(int Left, int Top, int Width, int Height, double Scale)?> region, CancellationToken stop)
 {
