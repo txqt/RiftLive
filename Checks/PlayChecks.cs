@@ -29,6 +29,12 @@ static class PlayChecks
             Button(name).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
         }
         void Poll(string phase) => pane.Poll(api, mock.Phase = phase, default).GetAwaiter().GetResult();
+        var heading = (TextBlock)pane.FindName("GroupName");
+        modes.SelectedIndex = 1;
+        Lang.Apply("vi");
+        Check(heading.Text == Lang.T("LobbyGroup.Rift") && ((PlayQueue)modes.SelectedItem).Label == Lang.T("Mode.SoloDuo"));
+        Lang.Apply("en");
+        Check(heading.Text == Lang.T("LobbyGroup.Rift") && ((PlayQueue)modes.SelectedItem).Id == 420);
         render("play-offline", 1104, 729);
         Check(!Button("Create").IsEnabled && !Button("Find").IsEnabled);
         Poll("None");

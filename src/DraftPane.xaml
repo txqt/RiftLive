@@ -7,7 +7,7 @@
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
         <DataTemplate x:Key="Row">
-            <DockPanel Margin="0,4">
+            <DockPanel MinHeight="36" Margin="0,4">
                 <ContentControl Width="32" Height="32" Content="{Binding Entry}" ContentTemplate="{DynamicResource Avatar}" Margin="0,0,12,0"/>
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
@@ -23,8 +23,8 @@
             </Button>
         </DataTemplate>
         <DataTemplate x:Key="SwapRow">
-            <DockPanel Margin="0,4">
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
                     <Button Content="{Binding Caption}" Visibility="{Binding Visible}" Click="Special" Tag="{Binding}" FontSize="13" Padding="8,4"/>
                     <Button Content="{DynamicResource Common.No}" Visibility="{Binding Decline}" Click="Special" Tag="{Binding}" FontSize="13" Padding="8,4" Margin="4,0,0,0"/>
                 </StackPanel>
@@ -103,7 +103,7 @@
                         </StackPanel>
                     </ScrollViewer>
                 </Border>
-                <Border Grid.Row="1" x:Name="DraftAdvice" Grid.Column="1" Style="{DynamicResource Card}" Margin="12,0" Padding="12" Visibility="Collapsed">
+                <Border Grid.Row="1" x:Name="DraftAdvice" Grid.Column="1" Style="{DynamicResource Card}" Margin="12,0" Padding="16" Visibility="Collapsed">
                     <ScrollViewer VerticalScrollBarVisibility="Auto"><local:AdviceView x:Name="Advice" Tag="Draft"/></ScrollViewer>
                 </Border>
                 <Border Grid.Row="1" x:Name="SearchPanel" Grid.Column="1" Style="{DynamicResource Card}" Margin="12,0" Padding="16">
@@ -133,15 +133,15 @@
                             <ItemsControl x:Name="RuneIcons" Style="{DynamicResource IconRow}" Margin="0,4,0,0"/>
                             <TextBlock x:Name="RuneNames" Style="{DynamicResource Optional}" Foreground="{StaticResource Tone.BDD0E4}" TextWrapping="Wrap" Margin="0,4"/>
                             <UniformGrid Columns="2">
-                                <ComboBox x:Name="ShardA" FontSize="14" DisplayMemberPath="Value" SelectedValuePath="Key" AutomationProperties.Name="{DynamicResource A11y.offense-shard}"/>
-                                <ComboBox x:Name="ShardB" Margin="0,4" FontSize="14" DisplayMemberPath="Value" SelectedValuePath="Key" AutomationProperties.Name="{DynamicResource A11y.flex-shard}"/>
+                                <ComboBox x:Name="ShardA" Margin="0,4,4,4" FontSize="14" DisplayMemberPath="Value" SelectedValuePath="Key" AutomationProperties.Name="{DynamicResource A11y.offense-shard}"/>
+                                <ComboBox x:Name="ShardB" Margin="4,4,0,4" FontSize="14" DisplayMemberPath="Value" SelectedValuePath="Key" AutomationProperties.Name="{DynamicResource A11y.flex-shard}"/>
                             </UniformGrid>
                             <ComboBox x:Name="ShardC" Margin="0,4" DisplayMemberPath="Value" SelectedValuePath="Key" AutomationProperties.Name="{DynamicResource A11y.defense-shard}"/>
                             <Button x:Name="AddPage" Content="{DynamicResource Draft.CreateRunePage}" Click="Act" Padding="12,0" Margin="0,4,0,0"/>
                             <TextBlock Text="{DynamicResource Draft.SummonerSpells}" Style="{StaticResource Label}" Margin="0,16,0,4"/>
                             <UniformGrid Columns="2">
-                                <ComboBox x:Name="SpellA" ItemTemplate="{DynamicResource IconChoice}" TextSearch.TextPath="Option" SelectedValuePath="Key" AutomationProperties.Name="{DynamicResource A11y.first-spell}"/>
-                                <ComboBox x:Name="SpellB" Margin="0,4" ItemTemplate="{DynamicResource IconChoice}" TextSearch.TextPath="Option" SelectedValuePath="Key" AutomationProperties.Name="{DynamicResource A11y.second-spell}"/>
+                                <ComboBox x:Name="SpellA" Margin="0,4,4,4" ItemTemplate="{DynamicResource IconChoice}" TextSearch.TextPath="Option" SelectedValuePath="Key" AutomationProperties.Name="{DynamicResource A11y.first-spell}"/>
+                                <ComboBox x:Name="SpellB" Margin="4,4,0,4" ItemTemplate="{DynamicResource IconChoice}" TextSearch.TextPath="Option" SelectedValuePath="Key" AutomationProperties.Name="{DynamicResource A11y.second-spell}"/>
                             </UniformGrid>
                             <Button x:Name="ApplySpells" Content="{DynamicResource Draft.ApplySpells}" Click="Act" Padding="12,0" Margin="0,4,0,0"/>
                             <StackPanel x:Name="SkinPanel" Visibility="Collapsed" Margin="0,16,0,0">

@@ -46,7 +46,7 @@
             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
         </Style>
     </UserControl.Resources>
-    <Grid Margin="24,12,24,0" MaxWidth="1400">
+    <Grid Margin="24,16,24,0" MaxWidth="1400">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/>
         </Grid.RowDefinitions>
@@ -98,7 +98,7 @@
             <StackPanel>
                 <Border Style="{DynamicResource Card}" Padding="20,16">
                     <StackPanel>
-                        <TextBlock Text="{Binding Name}" Style="{StaticResource Heading}" Foreground="{DynamicResource Accent.Teal}"/>
+                        <TextBlock Text="{Binding Name}" Style="{StaticResource Heading}"/>
                         <TextBlock Text="{Binding Level}" Style="{StaticResource Note}"/>
                         <TextBlock Text="{Binding Updated}" Style="{StaticResource Note}"/>
                         <TextBlock TextWrapping="Wrap" Margin="0,12,0,4"><Run Text="{DynamicResource Common.SoloQueue}"/>   ·   <Run Text="{Binding Solo, Mode=OneWay}"/></TextBlock>
@@ -108,23 +108,23 @@
                 <TextBlock Text="{DynamicResource Profile.MostPlayed}" Style="{StaticResource Heading}" Margin="0,16,0,8"/>
                 <ItemsControl ItemsSource="{Binding Champions}">
                     <ItemsControl.ItemTemplate><DataTemplate>
-                        <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,6"/>
+                        <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,4"/>
                     </DataTemplate></ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <TextBlock Text="{DynamicResource Profile.Mastery}" Style="{StaticResource Heading}" Margin="0,16,0,8"/>
                 <ItemsControl ItemsSource="{Binding Mastery}">
                     <ItemsControl.ItemTemplate><DataTemplate>
-                        <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,6"/>
+                        <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,4"/>
                     </DataTemplate></ItemsControl.ItemTemplate>
                 </ItemsControl>
             </StackPanel>
         </ScrollViewer>
         <ScrollViewer x:Name="Details" Grid.Row="3" Margin="0,16,0,0" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
             <StackPanel Margin="0,0,8,4">
-                <Button Content="{DynamicResource Common.Back}" Click="Back" HorizontalAlignment="Left" Padding="10,3" Margin="0,0,0,12"/>
+                <Button Content="{DynamicResource Common.Back}" Click="Back" HorizontalAlignment="Left" Padding="12,4" Margin="0,0,0,12"/>
                 <Border Style="{DynamicResource Card}" Padding="16">
                     <StackPanel>
-                        <TextBlock Text="{Binding Title}" FontSize="18" Foreground="{DynamicResource Accent.Teal}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Title}" Style="{DynamicResource ResultTitle}"/>
                         <DockPanel Margin="0,12,0,0">
                             <ContentControl Content="{Binding Me.Champion}" ContentTemplate="{DynamicResource Avatar}" Width="52" Height="52" Margin="0,0,16,0"/>
                             <StackPanel VerticalAlignment="Center">
@@ -132,18 +132,18 @@
                                     <Run Text="{Binding Me.Stats.TotalDamageDealtToChampions, Mode=OneWay, StringFormat=N0}"/> <Run Text="{DynamicResource Profile.DamageToChampions}"/>
                                 </TextBlock>
                                 <TextBlock Text="{Binding Performance}" Foreground="{StaticResource Tone.BDD0E4}" TextWrapping="Wrap"/>
-                                <TextBlock Text="{Binding CardScore}" Foreground="{StaticResource Accent.Gold}"/>
+                                <TextBlock Style="{DynamicResource Optional}" Text="{Binding CardScore}" Foreground="{StaticResource Accent.Gold}"/>
                             </StackPanel>
                         </DockPanel>
-                        <TextBlock Text="{Binding Me.Summary}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Accent.Teal}" TextWrapping="Wrap" Margin="0,12,0,0"/>
-                        <TextBlock Text="{Binding Me.Stats.Damage}" Margin="0,10,0,4" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Me.Summary}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,12,0,0"/>
+                        <TextBlock Text="{Binding Me.Stats.Damage}" Margin="0,12,0,4" TextWrapping="Wrap"/>
                         <TextBlock Text="{Binding Me.Stats.Misc}" TextWrapping="Wrap" Foreground="{StaticResource Tone.BDD0E4}"/>
-                        <TextBlock Text="{Binding LiveStats}" TextWrapping="Wrap" Foreground="{StaticResource Tone.BDD0E4}"/>
-                        <TextBlock Text="{Binding Me.Augments}" TextWrapping="Wrap" Foreground="{StaticResource Accent.Gold}" Margin="0,6,0,0"/>
-                        <ItemsControl ItemsSource="{Binding Me.Stats.Items}" Margin="0,10,0,0">
+                        <TextBlock Style="{DynamicResource Optional}" Text="{Binding LiveStats}" TextWrapping="Wrap" Foreground="{StaticResource Tone.BDD0E4}"/>
+                        <TextBlock Style="{DynamicResource Optional}" Text="{Binding Me.Augments}" TextWrapping="Wrap" Foreground="{StaticResource Accent.Gold}" Margin="0,8,0,0"/>
+                        <ItemsControl ItemsSource="{Binding Me.Stats.Items}">
                             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate><DataTemplate>
-                                <Image Source="{Binding Portrait}" ToolTip="{Binding Name}" Width="34" Height="34" Margin="0,0,6,0"/>
+                                <Image Source="{Binding Portrait}" ToolTip="{Binding Name}" Width="36" Height="36" Margin="0,12,8,0"/>
                             </DataTemplate></ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </StackPanel>
@@ -153,7 +153,7 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <StackPanel Margin="0,0,12,12">
-                                <TextBlock Text="{Binding Label}" Foreground="{StaticResource Accent.Blue}" FontSize="16"/>
+                                <TextBlock Text="{Binding Label}" FontSize="18" FontWeight="SemiBold"/>
                                 <ItemsControl ItemsSource="{Binding Players}" ItemTemplate="{DynamicResource GameRow}"/>
                             </StackPanel>
                         </DataTemplate>
@@ -166,7 +166,7 @@
                 <Border Style="{DynamicResource Card}" Padding="20,16">
                     <UniformGrid Columns="3">
                         <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                            <TextBlock Style="{StaticResource Heading}" Text="{Binding RiotId}" Foreground="{DynamicResource Accent.Teal}" ToolTip="{Binding RiotId}"/>
+                            <TextBlock Style="{StaticResource Heading}" Text="{Binding RiotId}" ToolTip="{Binding RiotId}"/>
                             <TextBlock Style="{StaticResource Note}"><Run Text="{Binding Platform, Mode=OneWay}"/> · <Run Text="{DynamicResource Common.Level}"/> <Run Text="{Binding Level, Mode=OneWay}"/></TextBlock>
                         </StackPanel>
                         <StackPanel>
@@ -189,7 +189,7 @@
                             </Style.Triggers>
                         </Style>
                     </StackPanel.Style>
-                    <Expander x:Name="LpDetails" Header="{Binding Lp.Heading}" Foreground="{DynamicResource Accent.Teal}" Margin="0,12,0,0">
+                    <Expander x:Name="LpDetails" Header="{Binding Lp.Heading}" Foreground="{DynamicResource Tone.F2F6FD}" Margin="0,12,0,0">
                         <StackPanel>
                             <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap" Text="{DynamicResource Profile.LpNote}"/>
                             <TextBlock Text="{Binding Lp.Totals}" TextWrapping="Wrap" Margin="0,8"/>
@@ -210,7 +210,7 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel>
                                         <TextBlock Text="{Binding Result}" FontWeight="SemiBold" Foreground="{Binding Color}"/>
-                                        <TextBlock Text="{Binding Rank}" FontWeight="SemiBold" Foreground="{DynamicResource Accent.Teal}" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding Rank}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                                         <TextBlock Text="{Binding Duration}" Style="{StaticResource Note}"/>
                                     </StackPanel>
                                     <StackPanel Grid.Column="1">
@@ -236,7 +236,7 @@
                                 </Grid>
                                 <Button Content="{DynamicResource Profile.MatchDetails}" Click="OpenMatchDetails" Tag="{Binding}"
                                         Visibility="{Binding HasSource, Converter={StaticResource VisibleIfTrue}}"
-                                        HorizontalAlignment="Left" Padding="10,3" Margin="0,6,0,0" Foreground="{StaticResource Tone.BDD0E4}"/>
+                                        HorizontalAlignment="Left" Padding="12,4" Margin="0,8,0,0" Foreground="{StaticResource Tone.BDD0E4}"/>
                                 </StackPanel>
                             </Border>
                         </DataTemplate>

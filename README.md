@@ -12,6 +12,27 @@ Download **RiftLive-win-x64.zip** from the [latest release](https://github.com/t
 
 Run the League of Legends client for live features. A personal Riot API key is optional for Riot API features only.
 
+## ARAM Mayhem overlay
+
+When augment cards appear, RiftLive reads their titles locally and shows a grade,
+score, win rate and pick rate above each recognized card for your champion.
+
+<img src="docs/mayhem-badges.png" width="699" alt="Three Gold augment badges comparing Salvation, Big Brain and One Hit Wonder">
+
+The **Augments** tab automatically filters the list to **Silver**, **Gold** or
+**Prismatic** to match the offer. When the cards disappear, your previous filter
+returns. Switch to **Items** to browse builds for your champion.
+
+<img src="docs/mayhem-augments.png" width="290" alt="Ahri's augment list filtered to Gold"> <img src="docs/mayhem-items.png" width="290" alt="Ahri's starting items and boots">
+
+*Overlay previews use sample data for Ahri.*
+
+- **Ctrl+Shift+F** — interact with the overlay to select a badge, change the filter or browse items. Press again to return to the game.
+- **Ctrl+Shift+O** — hide or show the overlay.
+
+In **Settings → ARAM Mayhem overlay**, you can toggle badges, the side panel
+and automatic rarity filtering independently. Automatic filtering is on by default.
+
 ## Build from source
 
 Install the [.NET 8 SDK](https://dotnet.microsoft.com/download) on Windows.
@@ -28,11 +49,6 @@ dotnet run --project Checks/Checks.csproj
 ```
 
 ## Augment OCR
-
-In Settings → ARAM Mayhem overlay, the top badges and side panel can be enabled
-independently. The panel appears on an offer or while interacting. Ctrl+Shift+F
-toggles mouse interaction for picking a badge, filtering augments by rarity and
-browsing item builds. Ctrl+Shift+O toggles the overlay.
 
 RiftLive reads Mayhem card titles locally with PaddleOCR (PP-OCRv5 mobile detection
 and Latin recognition)

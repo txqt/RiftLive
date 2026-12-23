@@ -30,10 +30,11 @@ public partial class MainWindow
         CardAugments.IsChecked = config.CardAugments;
         OfferBadges.IsChecked = config.OfferBadges;
         OfferPanel.IsChecked = config.OfferPanel;
-        overlay.Configure(config.OfferBadges, config.OfferPanel);
+        AutoFilter.IsChecked = config.AutoFilter;
+        overlay.Configure(config.OfferBadges, config.OfferPanel, config.AutoFilter);
         void Save(object sender, System.Windows.RoutedEventArgs e)
         {
-            overlay.Configure(OfferBadges.IsChecked == true, OfferPanel.IsChecked == true);
+            overlay.Configure(OfferBadges.IsChecked == true, OfferPanel.IsChecked == true, AutoFilter.IsChecked == true);
             Draft.Flash = FlashSlot.SelectedIndex;
             Draft.Strategy = BuildStrategy.SelectedIndex;
             try
@@ -42,7 +43,7 @@ public partial class MainWindow
                     Draft.AutoRunes.IsChecked == true, Draft.AutoSpells.IsChecked == true, Draft.Flash, Draft.Strategy,
                     CardStats.IsChecked == true, CardItems.IsChecked == true, CardAugments.IsChecked == true, FocusOnLock.IsChecked == true,
                     LanguageSelect.SelectedIndex == 1 ? "vi" : "en", OfferBadges.IsChecked == true,
-                    OfferPanel.IsChecked == true).Save(path);
+                    OfferPanel.IsChecked == true, AutoFilter.IsChecked == true).Save(path);
                 SaveHint.Text = Lang.T("Settings.SavedNow");
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -52,7 +53,7 @@ public partial class MainWindow
             }
         }
         foreach (var box in new[] { PopupSetting, FocusOnLock, Draft.FocusDraft, Draft.AutoItems, Draft.AutoRunes, Draft.AutoSpells,
-            CardStats, CardItems, CardAugments, OfferBadges, OfferPanel })
+            CardStats, CardItems, CardAugments, OfferBadges, OfferPanel, AutoFilter })
         {
             box.Checked += Save;
             box.Unchecked += Save;
@@ -69,7 +70,7 @@ public partial class MainWindow
 
 public record Preferences(bool Popup = true, bool Focus = true, bool Items = false, bool Runes = false,
     bool Spells = false, int Flash = 0, int Build = 0, bool CardStats = true, bool CardItems = true, bool CardAugments = true, bool FocusOnLock = false,
-    string Language = "en", bool OfferBadges = true, bool OfferPanel = true)
+    string Language = "en", bool OfferBadges = true, bool OfferPanel = true, bool AutoFilter = true)
 {
     public static string FilePath => Path.Combine(Path.GetDirectoryName(RiotSettings.KeyFile)!, "preferences.json");
 

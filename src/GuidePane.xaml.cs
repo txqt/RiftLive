@@ -14,6 +14,7 @@ public record GuideEntry(string Id, string Kind, string Name, string Summary, Se
 {
     public string Initial => Kind == "Runes" ? "" : Name[..1];
     public string Option => Buy ? $"{Name} · {Summary}" : Name;
+    public string Subtitle => Details.FirstOrDefault()?.Title == Summary ? "" : Summary;
     public ImageSource? Portrait => Sprite == null ? Portraits.Get(Id, Name) :
         new CroppedBitmap(Sheets[Sprite[0]], new Int32Rect(Sprite[1], Sprite[2], 48, 48));
 
@@ -74,7 +75,7 @@ public partial class GuidePane : UserControl
         Primary.SelectedIndex = 0;
         try { Saved.ItemsSource = PlayerBuild.Read(BuildFile); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
-        { Notice.Text = Lang.T("Guide.BuildsUnreadable"); }
+        { ShowNotice("Guide.BuildsUnreadable", warning: true); }
     }
 
     public void ShowBuilds(bool builds)
@@ -100,6 +101,8 @@ public partial class GuidePane : UserControl
              || x.Summary.Contains(query, StringComparison.OrdinalIgnoreCase))).ToArray();
         Results.ItemsSource = rows;
         Results.SelectedIndex = rows.Length == 0 ? -1 : 0;
+        NoResults.Visibility = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        Info.Visibility = rows.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         if (rows.Length > 0) Results.ScrollIntoView(rows[0]);
         Count.Text = Lang.T("Guide.SearchCount", rows.Length, Lang.T(rows.Length == 1 ? "Guide.ResultsOne" : "Guide.ResultsMany"));
     }
@@ -157,17 +160,24 @@ public partial class GuidePane : UserControl
     IEnumerable<ComboBox> RuneBoxes => PrimaryRunes.Children.Cast<ComboBox>().Concat(SecondaryRunes.Children.Cast<ComboBox>());
     static string[] Values(IEnumerable<ComboBox> boxes) => boxes.Select(b => b.SelectedValue as string ?? "").ToArray();
 
+    void ShowNotice(string key, bool warning = false)
+    {
+        Notice.SetResourceReference(TextBlock.TextProperty, key);
+        Notice.Foreground = Palette.Brush(warning ? "Accent.Gold" : "Accent.Neutral");
+    }
+
     void LoadBuild(object sender, RoutedEventArgs e)
     {
-        if (Saved.SelectedItem is not PlayerBuild build) { Notice.Text = Lang.T("Guide.SelectSaved"); return; }
+        if (Saved.SelectedItem is not PlayerBuild build) { ShowNotice("Guide.SelectSaved", warning: true); return; }
         BuildName.Text = build.Name;
         Champion.SelectedValue = build.Champion;
         Primary.SelectedItem = build.Primary;
         Secondary.SelectedItem = build.Secondary;
         var boxes = Items.Children.Cast<ComboBox>().Concat(RuneBoxes).ToArray();
         foreach (var (box, value) in boxes.Zip(build.Items.Concat(build.Runes))) box.SelectedValue = value;
-        Notice.Text = boxes.Any(b => b.SelectedIndex < 0) || Champion.SelectedIndex < 0
-            ? Lang.T("Guide.PatchWarning") : Lang.T("Guide.BuildLoaded");
+        if (boxes.Any(b => b.SelectedIndex < 0) || Champion.SelectedIndex < 0)
+            ShowNotice("Guide.PatchWarning", warning: true);
+        else ShowNotice("Guide.BuildLoaded");
     }
 
     void Save(object sender, RoutedEventArgs e)
@@ -176,10 +186,10 @@ public partial class GuidePane : UserControl
         var items = Values(Items.Children.Cast<ComboBox>());
         var runes = Values(RuneBoxes);
         if (name.Length == 0 || Champion.SelectedValue is not string champion || items.All(i => i == ""))
-        { Notice.Text = Lang.T("Guide.EnterName"); return; }
+        { ShowNotice("Guide.EnterName", warning: true); return; }
         if (runes.Length != 7 || runes.Take(4).Contains("") || runes.Skip(4).Count(r => r != "") != 2
             || Primary.SelectedItem is not string primary || Secondary.SelectedItem is not string secondary || primary == secondary)
-        { Notice.Text = Lang.T("Guide.RuneRule"); return; }
+        { ShowNotice("Guide.RuneRule", warning: true); return; }
 
         try
         {
@@ -191,9 +201,9 @@ public partial class GuidePane : UserControl
             build.Save(BuildFile, builds);
             Saved.ItemsSource = PlayerBuild.Read(BuildFile);
             Saved.SelectedIndex = Saved.Items.Count - 1;
-            Notice.Text = Lang.T("Guide.Saved");
+            ShowNotice("Guide.Saved");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
-        { Notice.Text = Lang.T("Guide.SaveFailed"); }
+        { ShowNotice("Guide.SaveFailed", warning: true); }
     }
 }

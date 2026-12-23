@@ -12,7 +12,7 @@
             <Grid.ColumnDefinitions><ColumnDefinition Width="320"/><ColumnDefinition/></Grid.ColumnDefinitions>
             <DockPanel>
                 <ComboBox DockPanel.Dock="Top" x:Name="Kind" Margin="0" SelectionChanged="Filter" AutomationProperties.Name="{DynamicResource A11y.library-category}"/>
-                <TextBox DockPanel.Dock="Top" x:Name="Query" TextChanged="Filter" AutomationProperties.Name="{DynamicResource A11y.search-library}" Margin="0,8,0,0"/>
+                <TextBox DockPanel.Dock="Top" x:Name="Query" TextChanged="Filter" Template="{DynamicResource PromptInput}" AutomationProperties.Name="{DynamicResource A11y.search-library}" Margin="0,8,0,0"/>
                 <TextBlock x:Name="Count" DockPanel.Dock="Top" Foreground="{StaticResource Tone.BDD0E4}" Margin="0,8"/>
                 <ListBox x:Name="Results" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{DynamicResource A11y.library-results}">
                     <ListBox.ItemTemplate>
@@ -31,13 +31,14 @@
             <Border Grid.Column="1" Style="{DynamicResource Card}" Padding="20,16" Margin="16,0,0,0">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Bottom" Text="{DynamicResource Guide.DataNote}" Margin="0,12,0,0" Style="{DynamicResource Small}"/>
+                    <TextBlock x:Name="NoResults" DockPanel.Dock="Top" Text="{DynamicResource Guide.NoResults}" Style="{DynamicResource Value}" TextWrapping="Wrap"/>
                     <ScrollViewer VerticalScrollBarVisibility="Auto" x:Name="Info" DataContext="{Binding SelectedItem, ElementName=Results}">
                         <StackPanel>
                             <DockPanel Margin="0,0,0,12">
-                                <Image Source="{Binding Portrait}" MaxWidth="56" MaxHeight="56" Margin="0,0,12,0" RenderOptions.BitmapScalingMode="HighQuality"/>
-                                <StackPanel>
-                                    <TextBlock Text="{Binding Name, FallbackValue=No results}" Style="{DynamicResource Value}" TextWrapping="Wrap"/>
-                                    <TextBlock Text="{Binding Summary}" Foreground="{DynamicResource Accent.Teal}" Margin="0,4,0,0"/>
+                                <ContentControl Content="{Binding}" ContentTemplate="{DynamicResource Avatar}" Width="56" Height="56" Margin="0,0,12,0"/>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Name}" Style="{DynamicResource Value}" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding Subtitle}" Style="{DynamicResource Optional}" Foreground="{StaticResource Tone.BDD0E4}" Margin="0,4,0,0"/>
                                 </StackPanel>
                             </DockPanel>
                             <ItemsControl ItemsSource="{Binding Details}">
@@ -91,7 +92,7 @@
                         </UniformGrid>
                     </StackPanel>
                 </Border>
-                <TextBlock x:Name="Notice" Text="{DynamicResource Guide.SavedNote}" Margin="0,12,0,0" TextWrapping="Wrap" Foreground="{StaticResource Accent.Gold}"/>
+                <TextBlock x:Name="Notice" Text="{DynamicResource Guide.SavedNote}" Margin="0,12,0,0" TextWrapping="Wrap" Foreground="{StaticResource Accent.Neutral}"/>
             </StackPanel>
         </ScrollViewer>
     </Grid>

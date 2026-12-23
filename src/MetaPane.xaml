@@ -5,12 +5,12 @@
             <DockPanel>
                 <StackPanel DockPanel.Dock="Top">
                     <TextBlock Text="{DynamicResource Meta.TierList}" Style="{DynamicResource Value}"/>
-                    <UniformGrid Columns="2" Margin="0,8,0,12">
+                    <UniformGrid Columns="2" Margin="0,8">
                         <ComboBox x:Name="Mode" Margin="0,0,4,0" AutomationProperties.Name="{DynamicResource A11y.mode}"/>
                         <ComboBox x:Name="Role" Margin="4,0,0,0" AutomationProperties.Name="{DynamicResource A11y.position}"/>
                     </UniformGrid>
                     <ComboBox x:Name="Ranking" Margin="0,0,0,8" AutomationProperties.Name="{DynamicResource A11y.sort-champions}"/>
-                    <TextBox x:Name="Search" AutomationProperties.Name="{DynamicResource A11y.find-a-champion}"/>
+                    <TextBox x:Name="Search" Template="{DynamicResource PromptInput}" AutomationProperties.Name="{DynamicResource A11y.find-a-champion}"/>
                     <TextBlock x:Name="Status" Style="{DynamicResource Small}" Margin="0,8" TextWrapping="Wrap"/>
                 </StackPanel>
                 <ListBox x:Name="List" Background="{StaticResource Tone.101824}" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{DynamicResource A11y.champion-rankings}">
@@ -29,12 +29,12 @@
         <Border Grid.Column="1" Style="{DynamicResource Card}" Margin="16,0,0,0" Padding="16">
             <DockPanel>
                 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
-                    <Button DockPanel.Dock="Right" Content="{DynamicResource Meta.PatchNotes}" Click="PatchNotes" Padding="12,0" Height="36" Margin="12,0,0,0"/>
+                    <Button DockPanel.Dock="Right" Content="{DynamicResource Meta.PatchNotes}" ContentTemplate="{DynamicResource ExternalLink}" Click="PatchNotes" Padding="12,0" Height="36" Margin="12,0,0,0"/>
                     <ComboBox x:Name="Topic" Margin="0" AutomationProperties.Name="{DynamicResource A11y.view}"/>
                 </DockPanel>
                 <DockPanel x:Name="LiveOptions" DockPanel.Dock="Top" Visibility="Collapsed" Margin="0,0,0,12">
-                    <Button DockPanel.Dock="Right" Content="{DynamicResource Meta.Spectate}" Click="OpenSpectate" Padding="10,0" Height="36" Margin="8,0,0,0"/>
-                    <Button DockPanel.Dock="Right" Content="{DynamicResource Meta.Refresh}" Click="RefreshLive" Padding="10,0" Height="36" Margin="8,0,0,0"/>
+                    <Button DockPanel.Dock="Right" Content="{DynamicResource Meta.Spectate}" ContentTemplate="{DynamicResource ExternalLink}" Click="OpenSpectate" Padding="12,0" Height="36" Margin="8,0,0,0"/>
+                    <Button DockPanel.Dock="Right" Content="{DynamicResource Meta.Refresh}" Click="RefreshLive" Padding="12,0" Height="36" Margin="8,0,0,0"/>
                     <ComboBox x:Name="LiveRegion" AutomationProperties.Name="{DynamicResource A11y.spectate-region}" Margin="0"/>
                 </DockPanel>
                 <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto">

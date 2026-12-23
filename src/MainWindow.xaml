@@ -14,10 +14,10 @@
         <Style x:Key="Nav" TargetType="RadioButton">
             <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Margin" Value="4,5"/>
+            <Setter Property="Margin" Value="4,0"/>
             <Setter Property="Height" Value="44"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="Foreground" Value="{StaticResource Tone.B7C5D7}"/>
+            <Setter Property="Foreground" Value="{StaticResource Accent.Neutral}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
@@ -70,6 +70,15 @@
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="12"/>
         </Style>
+        <Style x:Key="ResultTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Me.Stats.Win}" Value="True"><Setter Property="Foreground" Value="{StaticResource Accent.Teal}"/></DataTrigger>
+                <DataTrigger Binding="{Binding Me.Stats.Win}" Value="False"><Setter Property="Foreground" Value="{StaticResource Accent.Red}"/></DataTrigger>
+            </Style.Triggers>
+        </Style>
         <Style x:Key="Small" TargetType="TextBlock">
             <Setter Property="Foreground" Value="{StaticResource Accent.Neutral}"/>
             <Setter Property="FontSize" Value="14"/>
@@ -90,7 +99,7 @@
                             <Border x:Name="Box" Width="18" Height="18" CornerRadius="4" VerticalAlignment="Center"
                                     BorderBrush="{StaticResource Tone.8294A9}" BorderThickness="1" Background="{StaticResource Tone.0D141E}">
                                 <Path x:Name="Mark" Data="{StaticResource Tick}" Visibility="Hidden" Stroke="{StaticResource Tone.09231F}"
-                                      StrokeThickness="2" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                      StrokeThickness="1.5" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                             </Border>
                             <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="True"/>
                         </DockPanel>
@@ -140,6 +149,19 @@
         <Style TargetType="TextBox" BasedOn="{StaticResource Input}">
             <Setter Property="CaretBrush" Value="{StaticResource Tone.F2F6FD}"/>
         </Style>
+        <ControlTemplate x:Key="PromptInput" TargetType="TextBox">
+            <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="8">
+                <Grid>
+                    <TextBlock x:Name="Prompt" Text="{Binding (AutomationProperties.Name), RelativeSource={RelativeSource TemplatedParent}}"
+                               Margin="{TemplateBinding Padding}" VerticalAlignment="Center" Foreground="{StaticResource Accent.Muted}"
+                               IsHitTestVisible="False" TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
+                    <ScrollViewer x:Name="PART_ContentHost"/>
+                </Grid>
+            </Border>
+            <ControlTemplate.Triggers>
+                <Trigger Property="Text" Value=""><Setter TargetName="Prompt" Property="Visibility" Value="Visible"/></Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
         <Style TargetType="PasswordBox" BasedOn="{StaticResource Input}">
             <Setter Property="CaretBrush" Value="{StaticResource Tone.F2F6FD}"/>
         </Style>
@@ -163,6 +185,7 @@
             <Style.Triggers>
                 <Trigger Property="Orientation" Value="Vertical">
                     <Setter Property="Width" Value="16"/>
+                    <Setter Property="Margin" Value="4,0,0,0"/>
                     <Setter Property="Template">
                         <Setter.Value>
                             <ControlTemplate TargetType="ScrollBar">
@@ -218,9 +241,10 @@
                             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="{StaticResource Tone.223246}"/></Trigger>
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter TargetName="Row" Property="Background" Value="{StaticResource Tone.193838}"/>
+                                <Setter TargetName="Row" Property="BorderBrush" Value="{StaticResource Tone.14FFFFFF}"/>
                                 <Setter Property="Foreground" Value="{StaticResource Accent.Teal}"/>
                             </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Row" Property="BorderBrush" Value="{StaticResource Accent.Teal}"/></Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Row" Property="BorderBrush" Value="{StaticResource Tone.F2F6FD}"/></Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -278,7 +302,7 @@
                                     <Border x:Name="Option" MinHeight="36" Padding="8,4" Background="Transparent" CornerRadius="4">
                                         <DockPanel VerticalAlignment="Center">
                                             <Path x:Name="Mark" DockPanel.Dock="Right" Data="{StaticResource Tick}" Visibility="Hidden"
-                                                  Width="16" Height="16" Margin="12,0,0,0" Stroke="{StaticResource Accent.Teal}" StrokeThickness="2"/>
+                                                  Width="16" Height="16" Margin="12,0,0,0" Stroke="{StaticResource Accent.Teal}" StrokeThickness="1.5"/>
                                             <ContentPresenter VerticalAlignment="Center"/>
                                         </DockPanel>
                                     </Border>
@@ -397,7 +421,7 @@
                     <ItemsControl ItemsSource="{Binding Stats.Items}">
                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate><DataTemplate>
-                            <Image Width="26" Height="26" Margin="0,4,4,4" Source="{Binding Portrait}" ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name}"/>
+                            <Image Width="28" Height="28" Margin="0,4,4,4" Source="{Binding Portrait}" ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name}"/>
                         </DataTemplate></ItemsControl.ItemTemplate>
                     </ItemsControl>
                     <TextBlock Text="{Binding Augments}" Style="{StaticResource Optional}" FontSize="13" TextWrapping="Wrap" Foreground="{StaticResource Accent.Gold}"/>
@@ -405,7 +429,7 @@
             </DockPanel>
         </DataTemplate>
         <DataTemplate x:Key="TeamBoard">
-            <Border Style="{StaticResource Card}" VerticalAlignment="Top">
+            <Border Style="{StaticResource Card}" VerticalAlignment="Top" Margin="4,0,4,8">
                 <StackPanel>
                     <DockPanel Margin="16,12">
                         <TextBlock DockPanel.Dock="Right" Text="{Binding Totals}" VerticalAlignment="Center" Foreground="{StaticResource Accent.Neutral}"/>
@@ -439,7 +463,7 @@
                                 </Border>
                                 <DataTemplate.Triggers>
                                     <DataTrigger Binding="{Binding IsMe}" Value="True">
-                                        <Setter TargetName="PlayerRow" Property="Background" Value="{StaticResource Tone.172C30}"/>
+                                        <Setter TargetName="PlayerRow" Property="Background" Value="{StaticResource Tone.152D31}"/>
                                         <Setter TargetName="Marker" Property="Background" Value="{StaticResource Accent.Teal}"/>
                                         <Setter TargetName="PlayerName" Property="Foreground" Value="{StaticResource Accent.Teal}"/>
                                     </DataTrigger>
@@ -452,13 +476,12 @@
         </DataTemplate>
     </ResourceDictionary>
     </Window.Resources>
-    <DockPanel Background="{StaticResource Tone.0B1019}">
+    <DockPanel Background="{StaticResource Tone.0B1019}" PreviewMouseLeftButtonDown="DismissPanel">
         <Border DockPanel.Dock="Left" Width="80" Background="{StaticResource Tone.101721}" BorderBrush="{StaticResource Tone.253143}" BorderThickness="0,0,1,0">
-            <DockPanel>
-                <Grid DockPanel.Dock="Top" Height="60">
-                    <Path Data="M0,26 L12,2 H21 L9,26 Z M15,26 L23,10 L31,26 H23 L22,22 L20,26 Z" Fill="{StaticResource Accent.Teal}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                </Grid>
-                <UniformGrid Columns="1" VerticalAlignment="Top" Margin="0,8">
+            <Grid>
+                <Grid.RowDefinitions><RowDefinition Height="60"/><RowDefinition MaxHeight="520"/></Grid.RowDefinitions>
+                <Path Data="M0,26 L12,2 H21 L9,26 Z M15,26 L23,10 L31,26 H23 L22,22 L20,26 Z" Fill="{StaticResource Accent.Teal}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <UniformGrid Grid.Row="1" Columns="1" Margin="0,8">
                     <RadioButton x:Name="LiveTab" Content="{DynamicResource Nav.Live}" Style="{StaticResource Nav}" IsChecked="True"
                                  Tag="M1,9 H5 L8,2 L11,16 L14,9 H17"/>
                     <RadioButton x:Name="PlayTab" Content="{DynamicResource Nav.Play}" Style="{StaticResource Nav}"
@@ -478,7 +501,7 @@
                     <RadioButton x:Name="RecapTab" Content="{DynamicResource Nav.PostGame}" Style="{StaticResource Nav}"
                                  Tag="M1,3 V8 H6 M1,8 A8,8 0 1 1 3,14 M9,5 V9 L12,11"/>
                 </UniformGrid>
-            </DockPanel>
+            </Grid>
         </Border>
         <Grid>
         <Grid.RowDefinitions>
@@ -497,7 +520,7 @@
                 <Button Click="OpenFind" Padding="12,0,8,0" FontSize="15" Margin="32,0,0,0" HorizontalAlignment="Left" Background="{StaticResource Surface.Badge}"
                         AutomationProperties.Name="{DynamicResource A11y.search-league}" AutomationProperties.AcceleratorKey="Ctrl+K">
                     <DockPanel Width="248">
-                        <Path Stroke="{StaticResource Tone.9BAEC4}" StrokeThickness="1.5" Width="18" Height="18" VerticalAlignment="Center"
+                        <Path Stroke="{StaticResource Tone.BDD0E4}" StrokeThickness="1.5" Width="18" Height="18" VerticalAlignment="Center"
                               Data="M2,8 A6,6 0 1 1 14,8 A6,6 0 1 1 2,8 M12,12 L17,17"/>
                         <Border DockPanel.Dock="Right" Background="{StaticResource Tone.101721}" CornerRadius="4" Padding="4,2">
                             <TextBlock Text="Ctrl + K" FontSize="13" FontWeight="Medium" Foreground="{StaticResource Tone.BDD0E4}"/>
@@ -516,7 +539,7 @@
         <local:GuidePane x:Name="Guide" Grid.Row="1" DataContext="{x:Null}" Visibility="Collapsed"/>
         <Grid Grid.Row="1" Visibility="{Binding IsChecked, ElementName=RecapTab, Converter={StaticResource VisibleIf}}">
             <DockPanel>
-            <DockPanel DockPanel.Dock="Top" Margin="24,12,24,0">
+            <DockPanel DockPanel.Dock="Top" Margin="24,16,24,0">
                 <Button DockPanel.Dock="Right" x:Name="CopyGame" Content="{DynamicResource Post.CopySummary}" Click="CopyResult" Padding="12,0" Height="36" IsEnabled="False"/>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="16,0">
                     <RadioButton x:Name="Overview" Content="{DynamicResource Post.Overview}" IsChecked="True" Style="{StaticResource Tab}"/>
@@ -539,7 +562,7 @@
                         </DockPanel>
                         <Border x:Name="ShareCard" Style="{StaticResource Card}" Padding="16">
                             <StackPanel>
-                                <TextBlock Text="{Binding Title}" FontSize="18" TextWrapping="Wrap" Foreground="{StaticResource Accent.Teal}" FontWeight="SemiBold" Margin="0,0,0,12"/>
+                                <TextBlock Text="{Binding Title}" Style="{StaticResource ResultTitle}" Margin="0,0,0,12"/>
                                 <DockPanel Margin="0,0,0,12">
                                     <ContentControl Content="{Binding Me.Champion}" ContentTemplate="{StaticResource Avatar}" Width="56" Height="56" Margin="0,0,16,0"/>
                                     <StackPanel VerticalAlignment="Center">
@@ -548,16 +571,18 @@
                                         <TextBlock Text="{Binding CardScore}" Style="{StaticResource Optional}" Foreground="{StaticResource Accent.Gold}"/>
                                     </StackPanel>
                                 </DockPanel>
-                                <TextBlock Text="{Binding Me.Summary}" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource Accent.Teal}" TextWrapping="Wrap"/>
+                                <TextBlock Text="{Binding Me.Summary}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
                                 <StackPanel Visibility="{Binding IsChecked, ElementName=CardStats, Converter={StaticResource VisibleIf}}">
                                 <TextBlock Text="{Binding Me.Stats.Damage}" Margin="0,12,0,4" TextWrapping="Wrap"/>
                                 <TextBlock Text="{Binding Me.Stats.Misc}" TextWrapping="Wrap" Foreground="{StaticResource Tone.BDD0E4}"/>
                                 <TextBlock Text="{Binding LiveDisplay}" Style="{StaticResource Optional}" TextWrapping="Wrap" Foreground="{StaticResource Tone.BDD0E4}"/>
                                 </StackPanel>
-                                <TextBlock Text="{Binding Me.Augments}" Visibility="{Binding IsChecked, ElementName=CardAugments, Converter={StaticResource VisibleIf}}" TextWrapping="Wrap" Foreground="{StaticResource Accent.Gold}" Margin="0,6,0,0"/>
-                                <ItemsControl ItemsSource="{Binding Me.Stats.Items}" Visibility="{Binding IsChecked, ElementName=CardItems, Converter={StaticResource VisibleIf}}" Margin="0,12,0,0">
+                                <StackPanel Visibility="{Binding IsChecked, ElementName=CardAugments, Converter={StaticResource VisibleIf}}">
+                                    <TextBlock Text="{Binding Me.Augments}" Style="{StaticResource Optional}" TextWrapping="Wrap" Foreground="{StaticResource Accent.Gold}" Margin="0,8,0,0"/>
+                                </StackPanel>
+                                <ItemsControl ItemsSource="{Binding Me.Stats.Items}" Visibility="{Binding IsChecked, ElementName=CardItems, Converter={StaticResource VisibleIf}}">
                                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate><DataTemplate><Image Source="{Binding Portrait}" ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name}" Width="40" Height="40" Margin="0,0,8,0"/></DataTemplate></ItemsControl.ItemTemplate>
+                                    <ItemsControl.ItemTemplate><DataTemplate><Image Source="{Binding Portrait}" ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name}" Width="40" Height="40" Margin="0,12,8,0"/></DataTemplate></ItemsControl.ItemTemplate>
                                 </ItemsControl>
                             </StackPanel>
                         </Border>
@@ -567,7 +592,7 @@
                             <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate><DataTemplate>
                                 <StackPanel Margin="0,0,12,12">
-                                    <TextBlock Text="{Binding Label}" Foreground="{StaticResource Accent.Blue}" FontSize="18"/>
+                                    <TextBlock Text="{Binding Label}" FontSize="18" FontWeight="SemiBold"/>
                                     <ItemsControl ItemsSource="{Binding Players}" ItemTemplate="{StaticResource GameRow}"/>
                                 </StackPanel>
                             </DataTemplate></ItemsControl.ItemTemplate>
@@ -600,9 +625,9 @@
                         <ItemsControl.ItemTemplate><DataTemplate><Image Source="{Binding Portrait}" ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name}" Width="36" Height="36" Margin="0,8,8,0"/></DataTemplate></ItemsControl.ItemTemplate>
                     </ItemsControl>
                     <TextBlock Style="{StaticResource Optional}" Text="{Binding Last.Defenses}" Foreground="{StaticResource Tone.BDD0E4}" Margin="0,4,0,0"/>
-                    <Border Style="{StaticResource Card}" Margin="0,12" Padding="16,8">
+                    <Border Style="{StaticResource Card}" Margin="0,12" Padding="16,12">
                         <StackPanel>
-                            <TextBlock Text="{Binding Summary}" Foreground="{StaticResource Accent.Teal}" FontWeight="SemiBold"/>
+                            <TextBlock Text="{Binding Summary}" Style="{StaticResource Small}"/>
                             <Viewbox Stretch="Fill" Height="88" Margin="0,8,0,0">
                                 <Viewbox.Style>
                                     <Style TargetType="Viewbox">
@@ -618,7 +643,7 @@
                             </Viewbox>
                         </StackPanel>
                     </Border>
-                    <ItemsControl ItemsSource="{Binding Last.Teams}" ItemTemplate="{StaticResource TeamBoard}">
+                    <ItemsControl Margin="-4,0,-4,0" ItemsSource="{Binding Last.Teams}" ItemTemplate="{StaticResource TeamBoard}">
                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                     </ItemsControl>
                 </StackPanel>
@@ -640,7 +665,7 @@
                             <DataTemplate>
                                 <StackPanel>
                                     <ContentControl Width="52" Height="52" Content="{Binding}" ContentTemplate="{StaticResource Avatar}"/>
-                                    <TextBlock Text="{Binding Champion}" TextAlignment="Center" FontSize="15" FontWeight="Medium" Foreground="{StaticResource Tone.CAD4E2}" Margin="0,8,0,0"/>
+                                    <TextBlock Text="{Binding Champion}" TextAlignment="Center" FontSize="15" FontWeight="Medium" Foreground="{StaticResource Tone.BDD0E4}" Margin="0,8,0,0"/>
                                 </StackPanel>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
@@ -674,13 +699,15 @@
             <Grid Margin="40,0,40,32">
                 <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                 <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left">
-                    <TextBlock Style="{StaticResource Value}" FontSize="52" Text="{DynamicResource Live.Scoreboard}"/>
-                    <TextBlock x:Name="Message" Foreground="{StaticResource Tone.CBD6E4}" Width="348" HorizontalAlignment="Left"
+                    <Viewbox StretchDirection="DownOnly" MaxWidth="376" HorizontalAlignment="Left">
+                        <TextBlock Style="{StaticResource Value}" FontSize="52" Text="{DynamicResource Live.Scoreboard}"/>
+                    </Viewbox>
+                    <TextBlock x:Name="Message" Foreground="{StaticResource Tone.BDD0E4}" Width="348" HorizontalAlignment="Left"
                                TextWrapping="Wrap" FontSize="18" LineHeight="24" Margin="0,12,0,24"/>
                     <Button x:Name="PreviewButton" Style="{StaticResource PrimaryButton}" Height="44" FontSize="16" Padding="20,0"
                             Click="TogglePreview" HorizontalAlignment="Left" AutomationProperties.Name="{DynamicResource A11y.preview-match}">
                         <StackPanel Orientation="Horizontal">
-                            <Path Data="M4,2 L15,9 L4,16 Z" Width="18" Height="18" Fill="{StaticResource Tone.09231F}" VerticalAlignment="Center"/>
+                            <Path Data="M4,2 L15,9 L4,16 Z" Width="18" Height="18" Stroke="{StaticResource Tone.09231F}" StrokeThickness="1.5" StrokeLineJoin="Round" VerticalAlignment="Center"/>
                             <TextBlock Text="{DynamicResource Shell.PreviewMatch}" Margin="8,0,0,0"/>
                         </StackPanel>
                     </Button>
@@ -727,7 +754,7 @@
                         </DockPanel>
                         <TextBlock Grid.Row="1" x:Name="Estimate" Style="{StaticResource Optional}" Text="{Binding Damage}" FlowDirection="LeftToRight"
                                    TextWrapping="Wrap" Foreground="{StaticResource Tone.BDD0E4}" FontSize="13" Margin="16,0,16,12"/>
-                        <ItemsControl Grid.Row="2" ItemsSource="{Binding Players}">
+                        <ItemsControl Grid.Row="2" Margin="0,0,4,0" ItemsSource="{Binding Players}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Border x:Name="Row" Background="{StaticResource Tone.111A26}" BorderThickness="0,1,0,0" BorderBrush="{StaticResource Tone.253143}" Padding="0,2,12,2" MinHeight="60">
@@ -840,16 +867,15 @@
                         </StackPanel>
                     </Grid>
                 </Border>
-                <ItemsControl x:Name="ArenaBoard" Visibility="Collapsed" ItemsSource="{Binding Teams}" ItemTemplate="{StaticResource TeamBoard}">
-                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                    </ItemsControl>
+                <ItemsControl x:Name="ArenaBoard" Visibility="Collapsed" Margin="-4,12,-4,0" ItemsSource="{Binding Teams}" ItemTemplate="{StaticResource TeamBoard}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                </ItemsControl>
                 <Grid x:Name="StandardBoard">
                     <UniformGrid Columns="2" Grid.IsSharedSizeScope="True">
                         <ContentControl Content="{Binding Blue}" ContentTemplate="{StaticResource LiveTeam}"/>
                         <ContentControl Content="{Binding Red}" ContentTemplate="{StaticResource LiveTeam}" FlowDirection="RightToLeft"/>
                     </UniformGrid>
                     <TextBlock Text="{DynamicResource Live.Kills}" VerticalAlignment="Top" Margin="0,28,0,0" Foreground="{StaticResource Accent.Neutral}" HorizontalAlignment="Center"/>
-                    <Rectangle Width="1" Fill="{StaticResource Tone.253143}" Margin="0,76,0,0"/>
                 </Grid>
                 <TextBlock Style="{StaticResource Optional}" Text="{Binding Defenses}" Foreground="{StaticResource Tone.BDD0E4}" Margin="0,12,0,0"/>
                 <local:AdviceView x:Name="LiveAdvice" DataContext="{x:Null}" Margin="0,16,0,0"/>
@@ -859,47 +885,50 @@
         <Rectangle Grid.RowSpan="3" Fill="{StaticResource Tone.99070B10}" IsHitTestVisible="False" Visibility="{Binding Visibility, ElementName=Settings}"/>
         <Rectangle Grid.RowSpan="3" Fill="{StaticResource Tone.99070B10}" IsHitTestVisible="False" Visibility="{Binding Visibility, ElementName=FindPanel}"/>
         <Border x:Name="Settings" Grid.RowSpan="2" Style="{StaticResource Card}" Width="512" Padding="20" VerticalAlignment="Top" Margin="0,60,0,0" Visibility="Collapsed">
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <StackPanel>
-                <DockPanel>
-                    <Button Content="{DynamicResource Common.Close}" Click="OpenSettings" DockPanel.Dock="Right" Padding="12,4"/>
+            <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,4,0">
+                    <Button x:Name="SettingsClose" Content="{DynamicResource Common.Close}" Click="OpenSettings" DockPanel.Dock="Right" Padding="12,4"/>
                     <TextBlock Text="{DynamicResource Settings.Title}" Style="{StaticResource Value}"/>
                 </DockPanel>
-                <TextBlock Text="{DynamicResource Settings.Language}" Foreground="{StaticResource Tone.BDD0E4}" Margin="0,12,0,4"/>
-                <ComboBox x:Name="LanguageSelect" SelectedIndex="0" AutomationProperties.Name="{DynamicResource A11y.language}" Margin="0,0,0,8">
-                    <ComboBoxItem Content="{DynamicResource Settings.LanguageEnglish}"/>
-                    <ComboBoxItem Content="{DynamicResource Settings.LanguageVietnamese}"/>
-                </ComboBox>
-                <TextBlock Text="{DynamicResource Settings.WhileOpen}" FontWeight="SemiBold" FontSize="18" Margin="0,16,0,4"/>
-                <CheckBox x:Name="PopupSetting" Content="{DynamicResource Settings.Popup}" IsChecked="True" Margin="0,4"/>
-                <CheckBox x:Name="FocusSetting" Content="{DynamicResource Settings.Focus}" Margin="0,4"/>
-                <CheckBox x:Name="FocusOnLock" Content="{DynamicResource Settings.FocusOnLock}" Margin="24,4,0,4"
-                          IsEnabled="{Binding IsChecked, ElementName=FocusSetting}"/>
-                <TextBlock Text="{DynamicResource Settings.AfterLock}" FontWeight="SemiBold" FontSize="18" Margin="0,16,0,4"/>
-                <CheckBox x:Name="ItemSetting" Content="{DynamicResource Settings.AutoItems}" Margin="0,4"/>
-                <CheckBox x:Name="RuneSetting" Content="{DynamicResource Settings.AutoRunes}" Margin="0,4"/>
-                <CheckBox x:Name="SpellSetting" Content="{DynamicResource Settings.AutoSpells}" Margin="0,4"/>
-                <TextBlock Text="{DynamicResource Settings.FlashSlot}" Foreground="{StaticResource Tone.BDD0E4}" Margin="0,8,0,4"/>
-                <ComboBox x:Name="FlashSlot" SelectedIndex="0" AutomationProperties.Name="{DynamicResource A11y.flash-slot}">
-                    <ComboBoxItem Content="{DynamicResource Settings.FlashRecommended}"/><ComboBoxItem Content="{DynamicResource Settings.FlashLeft}"/><ComboBoxItem Content="{DynamicResource Settings.FlashRight}"/>
-                </ComboBox>
-                <TextBlock Text="{DynamicResource Settings.BuildStrategy}" Foreground="{StaticResource Tone.BDD0E4}" Margin="0,8,0,4"/>
-                <ComboBox x:Name="BuildStrategy" SelectedIndex="0" AutomationProperties.Name="{DynamicResource A11y.automatic-item-strategy}">
-                    <ComboBoxItem Content="{DynamicResource Common.Recommended}"/><ComboBoxItem Content="{DynamicResource Settings.StrategyWinRate}"/>
-                    <ComboBoxItem Content="{DynamicResource Settings.StrategyPro}"/><ComboBoxItem Content="{DynamicResource Settings.StrategyProEnemy}"/>
-                </ComboBox>
-                <TextBlock Text="{DynamicResource Settings.MayhemOverlay}" FontWeight="SemiBold" FontSize="18" Margin="0,12,0,8"/>
-                <CheckBox x:Name="OfferBadges" Content="{DynamicResource Settings.OfferBadges}" IsChecked="True" Margin="0,4"/>
-                <CheckBox x:Name="OfferPanel" Content="{DynamicResource Settings.OfferPanel}" IsChecked="True" Margin="0,4"/>
-                <TextBlock Text="{DynamicResource Settings.ShareCard}" FontWeight="SemiBold" FontSize="18" Margin="0,12,0,8"/>
-                <WrapPanel>
-                    <CheckBox x:Name="CardStats" Content="{DynamicResource Post.CardStats}" IsChecked="True" Margin="0,0,16,0"/>
-                    <CheckBox x:Name="CardItems" Content="{DynamicResource Post.CardItems}" IsChecked="True" Margin="0,0,16,0"/>
-                    <CheckBox x:Name="CardAugments" Content="{DynamicResource Post.CardAugments}" IsChecked="True"/>
-                </WrapPanel>
-                <TextBlock x:Name="SaveHint" Foreground="{StaticResource Accent.Neutral}" FontSize="14" TextWrapping="Wrap" Margin="0,16,0,0" Text="{DynamicResource Settings.SavedHint}"/>
-            </StackPanel>
-            </ScrollViewer>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="0,0,4,0">
+                        <TextBlock Text="{DynamicResource Settings.Language}" Foreground="{StaticResource Tone.BDD0E4}" Margin="0,12,0,4"/>
+                        <ComboBox x:Name="LanguageSelect" SelectedIndex="0" AutomationProperties.Name="{DynamicResource A11y.language}" Margin="0,0,0,8">
+                            <ComboBoxItem Content="{DynamicResource Settings.LanguageEnglish}"/>
+                            <ComboBoxItem Content="{DynamicResource Settings.LanguageVietnamese}"/>
+                        </ComboBox>
+                        <TextBlock Text="{DynamicResource Settings.WhileOpen}" FontWeight="SemiBold" FontSize="18" Margin="0,16,0,4"/>
+                        <CheckBox x:Name="PopupSetting" Content="{DynamicResource Settings.Popup}" IsChecked="True" Margin="0,4"/>
+                        <CheckBox x:Name="FocusSetting" Content="{DynamicResource Settings.Focus}" Margin="0,4"/>
+                        <CheckBox x:Name="FocusOnLock" Content="{DynamicResource Settings.FocusOnLock}" Margin="24,4,0,4"
+                                  IsEnabled="{Binding IsChecked, ElementName=FocusSetting}"/>
+                        <TextBlock Text="{DynamicResource Settings.AfterLock}" FontWeight="SemiBold" FontSize="18" Margin="0,16,0,4"/>
+                        <CheckBox x:Name="ItemSetting" Content="{DynamicResource Settings.AutoItems}" Margin="0,4"/>
+                        <CheckBox x:Name="RuneSetting" Content="{DynamicResource Settings.AutoRunes}" Margin="0,4"/>
+                        <CheckBox x:Name="SpellSetting" Content="{DynamicResource Settings.AutoSpells}" Margin="0,4"/>
+                        <TextBlock Text="{DynamicResource Settings.FlashSlot}" Foreground="{StaticResource Tone.BDD0E4}" Margin="0,8,0,4"/>
+                        <ComboBox x:Name="FlashSlot" SelectedIndex="0" Margin="0,0,0,4" AutomationProperties.Name="{DynamicResource A11y.flash-slot}">
+                            <ComboBoxItem Content="{DynamicResource Settings.FlashRecommended}"/><ComboBoxItem Content="{DynamicResource Settings.FlashLeft}"/><ComboBoxItem Content="{DynamicResource Settings.FlashRight}"/>
+                        </ComboBox>
+                        <TextBlock Text="{DynamicResource Settings.BuildStrategy}" Foreground="{StaticResource Tone.BDD0E4}" Margin="0,8,0,4"/>
+                        <ComboBox x:Name="BuildStrategy" SelectedIndex="0" Margin="0,0,0,4" AutomationProperties.Name="{DynamicResource A11y.automatic-item-strategy}">
+                            <ComboBoxItem Content="{DynamicResource Common.Recommended}"/><ComboBoxItem Content="{DynamicResource Settings.StrategyWinRate}"/>
+                            <ComboBoxItem Content="{DynamicResource Settings.StrategyPro}"/><ComboBoxItem Content="{DynamicResource Settings.StrategyProEnemy}"/>
+                        </ComboBox>
+                        <TextBlock Text="{DynamicResource Settings.MayhemOverlay}" FontWeight="SemiBold" FontSize="18" Margin="0,12,0,8"/>
+                        <CheckBox x:Name="OfferBadges" Content="{DynamicResource Settings.OfferBadges}" IsChecked="True" Margin="0,4"/>
+                        <CheckBox x:Name="OfferPanel" Content="{DynamicResource Settings.OfferPanel}" IsChecked="True" Margin="0,4"/>
+                        <CheckBox x:Name="AutoFilter" Content="{DynamicResource Settings.AutoFilter}" IsChecked="True" Margin="0,4"/>
+                        <TextBlock Text="{DynamicResource Settings.ShareCard}" FontWeight="SemiBold" FontSize="18" Margin="0,12,0,8"/>
+                        <WrapPanel>
+                            <CheckBox x:Name="CardStats" Content="{DynamicResource Post.CardStats}" IsChecked="True" Margin="0,0,16,0"/>
+                            <CheckBox x:Name="CardItems" Content="{DynamicResource Post.CardItems}" IsChecked="True" Margin="0,0,16,0"/>
+                            <CheckBox x:Name="CardAugments" Content="{DynamicResource Post.CardAugments}" IsChecked="True"/>
+                        </WrapPanel>
+                        <TextBlock x:Name="SaveHint" Foreground="{StaticResource Accent.Neutral}" FontSize="14" TextWrapping="Wrap" Margin="0,16,0,0" Text="{DynamicResource Settings.SavedHint}"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
         </Border>
         <Border x:Name="FindPanel" Grid.RowSpan="2" Visibility="Collapsed" Style="{StaticResource Card}" Padding="16" Width="512" VerticalAlignment="Top" Margin="0,60,0,0">
             <StackPanel>
@@ -909,10 +938,10 @@
                 <ListBox x:Name="Hits" DisplayMemberPath="Label" Background="{StaticResource Tone.101824}" BorderThickness="0" Margin="0,12,0,0" MaxHeight="220" MouseDoubleClick="OpenHit" AutomationProperties.Name="{DynamicResource A11y.search-results}"/>
             </StackPanel>
         </Border>
-        <TextBlock Grid.Row="2" Margin="24,0" VerticalAlignment="Center" Style="{StaticResource Small}"
+        <TextBlock Grid.Row="2" Margin="24,0" VerticalAlignment="Center" Style="{StaticResource Small}" FontSize="13" Foreground="{StaticResource Accent.Muted}"
                    Text="{DynamicResource Shell.Disclaimer}"/>
         <Border x:Name="ToastPanel" Grid.RowSpan="3" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,72"
-                Background="{StaticResource Tone.E61C2838}" BorderBrush="{StaticResource Tone.2A3B52}" BorderThickness="1" CornerRadius="8" Padding="14,8"
+                Background="{StaticResource Tone.E61C2838}" BorderBrush="{StaticResource Tone.2A3B52}" BorderThickness="1" CornerRadius="8" Padding="16,8"
                 Visibility="Collapsed" IsHitTestVisible="False">
             <TextBlock x:Name="ToastText" Foreground="{StaticResource Tone.F2F6FD}" FontSize="14"/>
         </Border>

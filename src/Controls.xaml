@@ -2,6 +2,14 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <FontFamily x:Key="BodyFont">pack://application:,,,/RiftLive;component/Fonts/#Barlow</FontFamily>
     <FontFamily x:Key="DisplayFont">pack://application:,,,/RiftLive;component/Fonts/#Barlow Semi Condensed</FontFamily>
+    <DataTemplate x:Key="ExternalLink">
+        <StackPanel Orientation="Horizontal">
+            <TextBlock Text="{Binding}" VerticalAlignment="Center"/>
+            <Path Data="M3,13 L13,3 M4,3 H13 V12" Width="16" Height="16" Margin="8,0,0,0" VerticalAlignment="Center"
+                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5"
+                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+        </StackPanel>
+    </DataTemplate>
     <Style x:Key="Value" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource DisplayFont}"/>
         <Setter Property="FontSize" Value="28"/>
@@ -20,7 +28,7 @@
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
         <Setter Property="Background" Value="{StaticResource Tone.293645}"/>
         <Setter Property="Foreground" Value="{StaticResource Tone.F2F6FD}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource Tone.24FFFFFF}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource Tone.14FFFFFF}"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Padding" Value="16,0"/>

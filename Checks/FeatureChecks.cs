@@ -371,6 +371,13 @@ static class FeatureChecks
         Check(sideList.Items.Count == 2 && sideItems.Items.Count == 0, "Overlay starts on champion augments");
         ((ComboBox)side.FindName("Rarity")).SelectedIndex = 1;
         Check(sideList.Items.Count == 1, "Overlay rarity filters champion augments");
+        var rarityBox = (ComboBox)side.FindName("Rarity");
+        side.FilterOffer([first]);
+        Check(Equals(rarityBox.SelectedValue, "Gold") && sideList.Items.Count == 1, "Offer selects Gold");
+        side.FilterOffer([new AugmentReading(new Augment(997, "Test", "", "Prismatic"), first.Bounds)]);
+        Check(sideList.Items.Count == 0, "Prismatic offer excludes Silver and Gold");
+        side.FilterOffer([]);
+        Check(Equals(rarityBox.SelectedValue, "Silver") && sideList.Items.Count == 1, "Closing restores manual rarity");
         ((RadioButton)side.FindName("BuildTab")).IsChecked = true;
         side.Measure(new Size(290, 480));
         side.Arrange(new Rect(0, 0, 290, 480));
@@ -392,6 +399,10 @@ static class FeatureChecks
             "Two augment sources merge without duplicates, best standing first");
         Check(GuidePane.Catalog.Length > 0 && GuidePane.Catalog.All(entry => entry.Id.Length > 0 && entry.Name.Length > 0),
             "The bundled guide catalog keeps its shape");
+        var sword = GuidePane.Catalog.Single(entry => entry.Id == "3031" && entry.Kind == "Items");
+        Check(sword.Summary == sword.Details[0].Title && sword.Subtitle == "" &&
+            GuidePane.Catalog.Any(entry => entry.Kind == "Champions" && entry.Subtitle.Length > 0),
+            "Library hides a repeated item heading without losing champion roles or search text");
         Console.WriteLine($"Data fixtures: OP.GG build {opggBuild.Rows.Length} rows, {opggPros.Length} pro rows, {arammeta.Length} augment rows, {GuidePane.Catalog.Length} guide entries.");
         var lru = new Lru<string, int>(2, 100, TimeSpan.FromMinutes(10));
         lru.Set("a", 1, 10);
@@ -844,13 +855,15 @@ static class FeatureChecks
             ((ComboBox)saved.FindName("BuildStrategy")).SelectedIndex = 3;
             ((CheckBox)saved.FindName("CardStats")).IsChecked = false;
             ((CheckBox)saved.FindName("OfferBadges")).IsChecked = false;
-            Check(Preferences.Load(file) is { OfferPanel: true, OfferBadges: false }, "Overlay toggles are independent");
+            Check(Preferences.Load(file) is { OfferPanel: true, OfferBadges: false, AutoFilter: true }, "Overlay toggles are independent");
             ((CheckBox)saved.FindName("OfferPanel")).IsChecked = false;
+            ((CheckBox)saved.FindName("AutoFilter")).IsChecked = false;
             var prefs = Preferences.Load(file);
             Check(prefs.FocusOnLock && prefs.Spells && prefs.Build == 3 && prefs.Flash == 2 && !prefs.CardStats && !prefs.Runes, "Preference save");
             var restored = new MainWindow(file);
             Check(((CheckBox)restored.FindName("OfferBadges")).IsChecked == false &&
-                ((CheckBox)restored.FindName("OfferPanel")).IsChecked == false, "Overlay settings survive a restart");
+                ((CheckBox)restored.FindName("OfferPanel")).IsChecked == false &&
+                ((CheckBox)restored.FindName("AutoFilter")).IsChecked == false, "Overlay settings survive a restart");
             Check(((CheckBox)restored.FindName("SpellSetting")).IsChecked == true &&
                 ((ComboBox)restored.FindName("FlashSlot")).SelectedIndex == 2, "Preference restore");
             saved.Close();

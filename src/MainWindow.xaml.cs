@@ -148,6 +148,15 @@ public partial class MainWindow : Window
         };
     }
 
+    void DismissPanel(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        var panel = Settings.Visibility == Visibility.Visible ? Settings : FindPanel;
+        if (panel.Visibility != Visibility.Visible) return;
+        if (e.OriginalSource is Visual hit ? hit == panel || panel.IsAncestorOf(hit) : panel.IsMouseOver) return;
+        panel.Visibility = Visibility.Collapsed;
+        e.Handled = true;
+    }
+
     void OpenSettings(object sender, RoutedEventArgs e)
     {
         FindPanel.Visibility = Visibility.Collapsed;
@@ -521,6 +530,6 @@ public partial class MainWindow : Window
         ExitDemo.Visibility = demo ? Visibility.Visible : Visibility.Collapsed;
         Message.Text = waitingMessage();
         Status.Text = demo ? Lang.T("Shell.StatusDemo") : Draft.InSelect ? Lang.T("Shell.StatusChampionSelect") : loading ? Lang.T("Shell.StatusLoading") : match == null ? Lang.T("Shell.StatusWaiting") : Lang.T("Shell.StatusLive");
-        Status.Foreground = demo ? Brushes.Khaki : Palette.Brush(match == null && !Draft.InSelect ? "Accent.Neutral" : "Accent.Teal");
+        Status.Foreground = Palette.Brush(demo ? "Accent.Gold" : match == null && !Draft.InSelect ? "Accent.Neutral" : "Accent.Teal");
     }
 }

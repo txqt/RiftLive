@@ -950,7 +950,25 @@ class Program
         Check(mark.Visibility == Visibility.Visible);
         spellSetting.IsChecked = false;
         Check(mark.Visibility == Visibility.Hidden);
-        settings.Visibility = Visibility.Collapsed;
+        var close = (Button)window.FindName("SettingsClose");
+        var scroll = (DependencyObject)spellSetting;
+        while (scroll is not ScrollViewer) scroll = VisualTreeHelper.GetParent(scroll);
+        var closeY = close.TranslatePoint(new Point(), settings).Y;
+        ((ScrollViewer)scroll).ScrollToEnd();
+        root.UpdateLayout();
+        Check(((ScrollViewer)scroll).VerticalOffset > 0 && close.TranslatePoint(new Point(), settings).Y == closeY);
+        foreach (var panel in new[] { settings, (Border)window.FindName("FindPanel") })
+        {
+            panel.Visibility = Visibility.Visible;
+            root.UpdateLayout();
+            void MouseDownOn(UIElement target) => target.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(
+                System.Windows.Input.Mouse.PrimaryDevice, 0, System.Windows.Input.MouseButton.Left)
+                { RoutedEvent = System.Windows.Input.Mouse.PreviewMouseDownEvent });
+            MouseDownOn(panel == settings ? close : (TextBox)window.FindName("Find"));
+            Check(panel.Visibility == Visibility.Visible);
+            MouseDownOn((UIElement)window.FindName("LiveTab"));
+            Check(panel.Visibility == Visibility.Collapsed);
+        }
         Render("waiting", 1104, 729);
         var navFirst = (RadioButton)window.FindName("LiveTab");
         var navNext = (RadioButton)window.FindName("PlayTab");

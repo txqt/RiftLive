@@ -4,6 +4,8 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -56,7 +58,7 @@ public partial class Overlay : Window
     readonly AugmentWatch watch;
     // Where the badges sit, so the next OCR pass masks them instead of reading our own text.
     volatile Rect[] badgeRects = [];
-    bool showBadges = true, showPanel = true;
+    bool showBadges = true, showPanel = true, autoFilter = true;
     int offerRevision;
     bool reading;
     readonly bool toggleRegistered;
@@ -83,7 +85,10 @@ public partial class Overlay : Window
     public Overlay(Window owner)
     {
         InitializeComponent();
-        if (owner.TryFindResource("IconRow") is { } iconRow) Resources["IconRow"] = iconRow;
+        Guide.FontFamily = owner.FontFamily;
+        TextElement.SetFontFamily(Panel, owner.FontFamily);
+        foreach (var key in new object[] { "IconRow", "FocusRing", typeof(ComboBox), typeof(ScrollBar) })
+            if (owner.TryFindResource(key) is { } resource) Resources[key] = resource;
 
         hotkeyWindow = new WindowInteropHelper(this).EnsureHandle();
         SetWindowLongPtr(hotkeyWindow, GWL_EXSTYLE, GetWindowLongPtr(hotkeyWindow, GWL_EXSTYLE) |
@@ -173,11 +178,12 @@ public partial class Overlay : Window
         RefreshGuide();
     }
 
-    public void Configure(bool badges, bool panel)
+    public void Configure(bool badges, bool panel, bool filter)
     {
-        if (showBadges == badges && showPanel == panel) return;
+        if (showBadges == badges && showPanel == panel && autoFilter == filter) return;
         showBadges = badges;
         showPanel = panel;
+        autoFilter = filter;
         if (session.Readings.Length > 0) ShowBadges(session.Readings);
         RefreshGuide();
         Follow();
@@ -186,6 +192,7 @@ public partial class Overlay : Window
     void RefreshGuide()
     {
         bool visible = showPanel && augmentsFor > 0 && (interactive || session.Readings.Length > 0);
+        Guide.FilterOffer(visible && autoFilter ? session.Readings : []);
         Guide.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         if (!visible) return;
         Guide.Width = interactive ? 290 : 206;
@@ -391,15 +398,15 @@ public partial class Overlay : Window
 
     public static Border CardBadge(AugmentBadge shown, double scale, double width, double height)
     {
-        var color = GradeColor(shown.Grade);
+        var ink = new SolidColorBrush(GradeColor(shown.Grade));
         var badge = new Border
         {
             Background = Palette.Brush("Surface.BadgeBackdrop"),
-            BorderBrush = new SolidColorBrush(color),
+            BorderBrush = ink,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(6),
             Padding = new Thickness(7 * scale, 1 * scale, 7 * scale, 1 * scale),
-            Child = BadgeContent(shown, color, scale)
+            Child = BadgeContent(shown, ink, scale)
         };
         badge.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         var bounds = shown.Reading.Bounds;
@@ -411,7 +418,7 @@ public partial class Overlay : Window
         return badge;
     }
 
-    static FrameworkElement BadgeContent(AugmentBadge badge, Color color, double scale)
+    static FrameworkElement BadgeContent(AugmentBadge badge, Brush ink, double scale)
     {
         var augment = badge.Reading.Augment;
         var row = new StackPanel { Orientation = Orientation.Horizontal };
@@ -424,26 +431,32 @@ public partial class Overlay : Window
             });
         var lines = new StackPanel { Width = 178 * scale };
         row.Children.Add(lines);
-        void Line(string text, Brush brush, bool bold = false) => lines.Children.Add(new TextBlock
+        TextBlock Label(string text, Brush brush, double size = 12, bool bold = false) => new()
         {
-            Text = text, Foreground = brush, FontSize = (bold ? 13 : 12) * scale,
-            FontWeight = bold ? FontWeights.Bold : FontWeights.Normal,
-            TextTrimming = TextTrimming.CharacterEllipsis
-        });
-        Line(augment.Label, new SolidColorBrush((Color)ColorConverter.ConvertFromString(augment.Color)), true);
+            Text = text, Foreground = brush, FontSize = size * scale,
+            FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal,
+            VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis
+        };
+        lines.Children.Add(Label(augment.Label, new SolidColorBrush((Color)ColorConverter.ConvertFromString(augment.Color)), 13, true));
         if (badge.Stat is not { } stat)
         {
-            Line("—", Palette.Brush("Accent.Neutral"));
+            lines.Children.Add(Label("—", Palette.Brush("Accent.Neutral")));
             return row;
         }
-        Line(Lang.T("Mayhem.CardStats", MayhemAugment.Percent(stat.WinRate), MayhemAugment.Percent(stat.PickRate)),
-            Palette.Brush("Accent.Silver"));
-        var source = stat.FromAramgg ? "ARAMGG" : "RiftLive";
-        var priority = badge.Priority ? Lang.T("Mayhem.Priority") + " · " : "";
-        var ink = new SolidColorBrush(color);
-        Line($"{priority}{badge.Grade} {Math.Round(stat.Score * 100)} · {source}", ink, true);
+
+        var header = new DockPanel();
+        var rank = Label($"{badge.Grade} {Math.Round(stat.Score * 100)}", ink, 18, true);
+        rank.Margin = new Thickness(0, 0, 8 * scale, 0);
+        header.Children.Add(rank);
+        if (badge.Priority) header.Children.Add(Label(Lang.T("Mayhem.Priority"), ink, bold: true));
+        var source = Label(stat.FromAramgg ? "ARAMGG" : "RiftLive", Palette.Brush("Accent.Muted"));
+        source.TextAlignment = TextAlignment.Right;
+        header.Children.Add(source);
+        lines.Children.Insert(0, header);
+        lines.Children.Add(Label(Lang.T("Mayhem.CardStats", MayhemAugment.Percent(stat.WinRate), MayhemAugment.Percent(stat.PickRate)),
+            Palette.Brush("Accent.Silver")));
         lines.Children.Add(new Border { Background = ink, HorizontalAlignment = HorizontalAlignment.Left,
-            Height = 3 * scale, Width = lines.Width * stat.Score });
+            Margin = new Thickness(0, 2, 0, 0), Height = 3 * scale, Width = lines.Width * stat.Score });
         return row;
     }
 

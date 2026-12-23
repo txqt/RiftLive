@@ -48,13 +48,18 @@ public partial class PlayPane : UserControl
     // Rebuilt only when the party changes, so the buttons do not flicker on every poll.
     string membersKey = "";
 
-    record MemberRow(long SummonerId, string Name, Visibility Manage);
+    record MemberRow(long SummonerId, string Name, Visibility Leader, Visibility Manage);
 
     public PlayPane()
     {
         InitializeComponent();
         // Re-runs the labels when the language changes; it reads only fields.
-        Lang.Changed += () => { FillPositions(); if (session.Current.Queues.Length > 0) ShowModes(session.Current.Queues, true); else GroupName.Text = Lang.T("Play.NoModes"); Update(); };
+        Lang.Changed += () =>
+        {
+            FillPositions();
+            ShowModes(session.Client == null ? Examples : session.Current.Queues, true);
+            Update();
+        };
         FillPositions();
         Groups.SelectionChanged += (_, _) =>
         {
@@ -146,6 +151,7 @@ public partial class PlayPane : UserControl
         var second = Second.SelectedValue as string;
         bool changed = lobby?.Positions == true && (first != lobby.LocalMember.FirstPositionPreference || second != lobby.LocalMember.SecondPositionPreference);
         Connection.Text = session.Client == null ? Lang.T("Play.Offline") : Lang.T("Play.Connected");
+        State.Foreground = Palette.Brush(state.Phase is "None" or "" ? "Accent.Neutral" : "Accent.Teal");
         State.Text = state.Phase switch
         {
             "Matchmaking" => Lang.T("Play.PhaseSearching"), "ReadyCheck" => Lang.T("Play.PhaseFound"), "ChampSelect" => Lang.T("Play.PhaseChampSelect"),
@@ -171,8 +177,8 @@ public partial class PlayPane : UserControl
         if (key != membersKey)
         {
             membersKey = key;
-            MemberList.ItemsSource = lobby?.Members.Select(member => new MemberRow(member.SummonerId,
-                (member.IsLeader ? "★  " : "") + member.Name,
+            MemberList.ItemsSource = lobby?.Members.Select(member => new MemberRow(member.SummonerId, member.Name,
+                member.IsLeader ? Visibility.Visible : Visibility.Collapsed,
                 lobby.IsLeader && member.SummonerId != lobby.LocalMember.SummonerId ? Visibility.Visible : Visibility.Collapsed)).ToArray();
         }
         Hint.Text = state.Phase switch

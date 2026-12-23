@@ -9,6 +9,8 @@ public partial class OfferPanel : UserControl
     MayhemAugment[] pool = [];
     Advice? advice;
     string language = "";
+    int? manualRarity;
+    string? offerRarity;
 
     public OfferPanel()
     {
@@ -16,6 +18,25 @@ public partial class OfferPanel : UserControl
         AugmentTab.Checked += (_, _) => Refresh();
         BuildTab.Checked += (_, _) => Refresh();
         Rarity.SelectionChanged += (_, _) => Refresh();
+    }
+
+    public void FilterOffer(AugmentReading[] readings)
+    {
+        var rarity = readings.FirstOrDefault()?.Augment.Rarity;
+        if (rarity is not ("Silver" or "Gold" or "Prismatic") || readings.Any(r => r.Augment.Rarity != rarity))
+            rarity = null;
+        if (offerRarity == rarity) return;
+        offerRarity = rarity;
+        if (rarity != null)
+        {
+            manualRarity ??= Rarity.SelectedIndex;
+            Rarity.SelectedValue = rarity;
+        }
+        else
+        {
+            Rarity.SelectedIndex = manualRarity ?? 0;
+            manualRarity = null;
+        }
     }
 
     public void Display(int id, MayhemAugment[] stats, Advice? build, bool interactive)
@@ -34,7 +55,7 @@ public partial class OfferPanel : UserControl
     void Refresh()
     {
         bool builds = BuildTab.IsChecked == true;
-        var rarity = (Rarity.SelectedItem as ComboBoxItem)?.Tag as string;
+        var rarity = Rarity.SelectedValue as string;
         Rarity.Visibility = builds ? Visibility.Collapsed : Visibility.Visible;
         BuildList.ItemsSource = builds ? advice?.Rows.Where(r => r.Items.Length > 0).ToArray() : null;
         AugmentList.ItemsSource = builds ? null : pool.Where(row => string.IsNullOrEmpty(rarity) || row.Rarity == rarity)

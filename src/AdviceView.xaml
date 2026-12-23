@@ -57,10 +57,10 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                    <Border BorderBrush="{Binding Color}" BorderThickness="1" CornerRadius="6" Padding="6,2" Margin="0,0,6,4" ToolTipService.InitialShowDelay="100" ToolTipService.ShowDuration="60000">
+                    <Border BorderBrush="{Binding Color}" BorderThickness="1" CornerRadius="6" Padding="6,2" Margin="0,0,8,4" ToolTipService.InitialShowDelay="100" ToolTipService.ShowDuration="60000">
                         <Border.ToolTip>
                             <ToolTip Padding="0" Background="Transparent" BorderThickness="0" HasDropShadow="False">
-                                <Border Background="{StaticResource Tone.F20B1019}" BorderBrush="{Binding Color}" BorderThickness="1" CornerRadius="8" Padding="14" Width="320">
+                                <Border Background="{StaticResource Tone.F20B1019}" BorderBrush="{Binding Color}" BorderThickness="1" CornerRadius="8" Padding="16" Width="320">
                                     <StackPanel>
                                         <DockPanel>
                                             <Image Source="{Binding LargeIconImage}" Width="72" Height="72" Margin="0,0,12,0" AutomationProperties.Name="{Binding Name}"/>
@@ -70,8 +70,8 @@
                                                 <TextBlock Text="{Binding RarityLabel}" FontSize="12" Foreground="{Binding Color}"/>
                                             </StackPanel>
                                         </DockPanel>
-                                        <StackPanel Margin="0,10,0,0">
-                                            <TextBlock Text="{DynamicResource Advice.Description}" FontSize="11" Foreground="{StaticResource Accent.Muted}"/>
+                                        <StackPanel Margin="0,12,0,0">
+                                            <TextBlock Text="{DynamicResource Advice.Description}" FontSize="12" Foreground="{StaticResource Accent.Muted}"/>
                                             <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Foreground="{StaticResource Tone.BDD0E4}"/>
                                         </StackPanel>
                                     </StackPanel>
@@ -79,7 +79,7 @@
                             </ToolTip>
                         </Border.ToolTip>
                         <StackPanel Orientation="Horizontal">
-                            <Image Source="{Binding IconUrl}" Width="16" Height="16" Margin="0,0,5,0" AutomationProperties.Name="{Binding Name}"/>
+                            <Image Source="{Binding IconUrl}" Width="16" Height="16" Margin="0,0,8,0" AutomationProperties.Name="{Binding Name}"/>
                             <TextBlock Text="{Binding Label}" FontSize="12" Foreground="{Binding Color}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Border>
