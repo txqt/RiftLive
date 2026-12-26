@@ -267,6 +267,9 @@
                                         ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"/>
                                 </DockPanel>
                             </Border>
+                            <TextBlock x:Name="Prompt" Visibility="Collapsed" Margin="12,0,28,0" VerticalAlignment="Center"
+                                       Text="{Binding (AutomationProperties.Name), RelativeSource={RelativeSource TemplatedParent}}"
+                                       TextTrimming="CharacterEllipsis" Foreground="{StaticResource Accent.Neutral}"/>
                             <ToggleButton x:Name="Pick" Focusable="False" ClickMode="Press" Cursor="Hand"
                                 IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
                                 <ToggleButton.Template>
@@ -282,6 +285,9 @@
                             </Popup>
                         </Grid>
                         <ControlTemplate.Triggers>
+                            <Trigger Property="SelectedIndex" Value="-1">
+                                <Setter TargetName="Prompt" Property="Visibility" Value="Visible"/>
+                            </Trigger>
                             <Trigger Property="IsDropDownOpen" Value="True">
                                 <Setter TargetName="FieldBox" Property="BorderBrush" Value="{StaticResource Accent.Teal}"/>
                                 <Setter TargetName="Chevron" Property="Stroke" Value="{StaticResource Accent.Teal}"/>
@@ -688,7 +694,7 @@
                     <Border.OpacityMask>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
                             <GradientStop Offset="0" Color="Transparent"/>
-                            <GradientStop Offset="0.28" Color="{StaticResource Tone.38000000.Color}"/>
+                            <GradientStop Offset="0.34" Color="{StaticResource Tone.38000000.Color}"/>
                             <GradientStop Offset="0.52" Color="Black"/>
                             <GradientStop Offset="0.92" Color="Black"/>
                             <GradientStop Offset="1" Color="Transparent"/>
@@ -698,22 +704,25 @@
             </Grid>
             <Grid Margin="40,0,40,32">
                 <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left">
-                    <Viewbox StretchDirection="DownOnly" MaxWidth="376" HorizontalAlignment="Left">
-                        <TextBlock Style="{StaticResource Value}" FontSize="52" Text="{DynamicResource Live.Scoreboard}"/>
-                    </Viewbox>
-                    <TextBlock x:Name="Message" Foreground="{StaticResource Tone.BDD0E4}" Width="348" HorizontalAlignment="Left"
-                               TextWrapping="Wrap" FontSize="18" LineHeight="24" Margin="0,12,0,24"/>
-                    <Button x:Name="PreviewButton" Style="{StaticResource PrimaryButton}" Height="44" FontSize="16" Padding="20,0"
-                            Click="TogglePreview" HorizontalAlignment="Left" AutomationProperties.Name="{DynamicResource A11y.preview-match}">
-                        <StackPanel Orientation="Horizontal">
-                            <Path Data="M4,2 L15,9 L4,16 Z" Width="18" Height="18" Stroke="{StaticResource Tone.09231F}" StrokeThickness="1.5" StrokeLineJoin="Round" VerticalAlignment="Center"/>
-                            <TextBlock Text="{DynamicResource Shell.PreviewMatch}" Margin="8,0,0,0"/>
-                        </StackPanel>
-                    </Button>
-                </StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <Viewbox StretchDirection="DownOnly" MaxWidth="376" HorizontalAlignment="Left">
+                            <TextBlock Style="{StaticResource Value}" FontSize="52" Text="{DynamicResource Live.Scoreboard}"/>
+                        </Viewbox>
+                        <TextBlock x:Name="Message" Foreground="{StaticResource Tone.BDD0E4}" MaxWidth="348" HorizontalAlignment="Left"
+                                   TextWrapping="Wrap" FontSize="18" LineHeight="24" Margin="0,12,0,24"/>
+                        <Button x:Name="PreviewButton" Style="{StaticResource PrimaryButton}" Height="44" FontSize="16" Padding="20,0"
+                                Click="TogglePreview" HorizontalAlignment="Left" AutomationProperties.Name="{DynamicResource A11y.preview-match}">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="M4,2 L15,9 L4,16 Z" Width="18" Height="18" Stroke="{StaticResource Tone.09231F}" StrokeThickness="1.5" StrokeLineJoin="Round" VerticalAlignment="Center"/>
+                                <TextBlock Text="{DynamicResource Shell.PreviewMatch}" Margin="8,0,0,0"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Grid>
                 <Grid Grid.Row="1">
-                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="176"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="160"/><ColumnDefinition/></Grid.ColumnDefinitions>
                     <ContentControl Content="{Binding Blue}" ContentTemplate="{StaticResource Lineup}" VerticalAlignment="Center"/>
                     <StackPanel Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center">
                         <TextBlock TextAlignment="Center" Style="{StaticResource Small}"><Run Text="{DynamicResource Common.Demo}"/> · <Run Text="{Binding Map, Mode=OneWay}"/></TextBlock>

@@ -7,7 +7,7 @@
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
         <DataTemplate x:Key="Row">
-            <DockPanel MinHeight="36" Margin="0,4">
+            <DockPanel MinHeight="36" Margin="0,2">
                 <ContentControl Width="32" Height="32" Content="{Binding Entry}" ContentTemplate="{DynamicResource Avatar}" Margin="0,0,12,0"/>
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>

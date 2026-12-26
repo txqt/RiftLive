@@ -92,7 +92,8 @@
             </StackPanel.Style>
             <Path Data="M25,6 A19,19 0 1 1 24.9,6 M39,39 L53,53" Stroke="{StaticResource Tone.9BAEC4}" StrokeThickness="3" StrokeEndLineCap="Round" HorizontalAlignment="Center" Margin="0,0,0,16"/>
             <TextBlock Text="{DynamicResource Profile.FindPlayer}" Style="{DynamicResource Value}" HorizontalAlignment="Center"/>
-            <TextBlock Text="{DynamicResource Profile.FindPlayerHint}" Foreground="{StaticResource Tone.BDD0E4}" Margin="0,8,0,0"/>
+            <TextBlock Text="{DynamicResource Profile.FindPlayerHint}" Foreground="{StaticResource Tone.BDD0E4}" Margin="0,8,0,0"
+                       MaxWidth="304" TextAlignment="Center" TextWrapping="Wrap" LineHeight="20"/>
         </StackPanel>
         <ScrollViewer x:Name="PublicReport" Grid.Row="3" Margin="0,16,0,0" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
             <StackPanel>

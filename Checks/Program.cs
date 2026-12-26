@@ -975,7 +975,9 @@ class Program
         var navLast = (RadioButton)window.FindName("RecapTab");
         double Gap() => navNext.TranslatePoint(new Point(), root).Y - navFirst.TranslatePoint(new Point(), root).Y - navFirst.ActualHeight;
         Check(Gap() >= 9);
-        Render("waiting-small", 944, 521);
+        RenderBoth("waiting-small", 944, 521);
+        var message = (TextBlock)window.FindName("Message");
+        Check(message.ActualWidth > 0 && message.TranslatePoint(new Point(message.ActualWidth, 0), root).X < root.ActualWidth / 2);
         Check(navLast.TranslatePoint(new Point(0, navLast.ActualHeight), root).Y <= 521 && Gap() > 0);
         Console.WriteLine($"Sidebar: nine tabs fit at 944x521, compact gap {Gap():0.#} DIP.");
         foreach (var key in new[] { "BodyFont", "DisplayFont" })
@@ -996,6 +998,10 @@ class Program
         window.Display(red);
         Check(((TextBlock)window.FindName("Status")).Text == "Live match");
         Render("small", 944, 640);
+        ((RadioButton)window.FindName("MetaTab")).IsChecked = true;
+        RenderBoth("meta-offline", 944, 521);
+        ((RadioButton)window.FindName("ExploreTab")).IsChecked = true;
+        RenderBoth("explore-offline", 944, 521);
         var detected = RiotSettings.DetectPlatform();
         Console.WriteLine($"Detected platform: {detected ?? "fallback"}");
         var pane = (ProfilePane)window.FindName("LookupPane");
@@ -1113,7 +1119,7 @@ class Program
         Check(secondary.Children.Count == 3);
         ((ComboBox)secondary.Children[0]).SelectedIndex = 1;
         ((ComboBox)secondary.Children[2]).SelectedIndex = 2;
-        Render("builds", 1104, 729);
+        RenderBoth("builds", 1104, 729);
         foreach (ComboBox box in items.Children.Cast<ComboBox>().Concat(secondary.Children.Cast<ComboBox>()))
         {
             var selection = (ContentPresenter)box.Template.FindName("Selection", box);

@@ -46,7 +46,7 @@
                                     <DataTemplate>
                                         <StackPanel Margin="0,8,12,8">
                                             <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                                            <TextBlock Text="{Binding Body}" TextWrapping="Wrap" Foreground="{StaticResource Tone.BDD0E4}" LineHeight="20" Margin="0,4,0,0"/>
+                                            <TextBlock Text="{Binding Body}" TextWrapping="Wrap" Foreground="{StaticResource Tone.BDD0E4}" LineHeight="22" Margin="0,4,0,0"/>
                                         </StackPanel>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
@@ -57,7 +57,7 @@
             </Border>
         </Grid>
         <ScrollViewer x:Name="BuildEditor" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
-            <StackPanel Margin="0,0,8,0">
+            <StackPanel>
                 <DockPanel Margin="0,0,0,16">
                     <Button DockPanel.Dock="Right" Content="{DynamicResource Guide.SaveBuild}" Style="{DynamicResource PrimaryButton}" Click="Save" Height="36" Margin="12,0,0,0"/>
                     <Button DockPanel.Dock="Right" Content="{DynamicResource Guide.Load}" Click="LoadBuild" Height="36"/>

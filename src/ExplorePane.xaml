@@ -3,7 +3,7 @@
         <Grid.ColumnDefinitions><ColumnDefinition Width="240"/><ColumnDefinition/></Grid.ColumnDefinitions>
         <Border Style="{DynamicResource Card}" Padding="12">
             <DockPanel>
-                <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Explore.Title}" Style="{DynamicResource Value}" TextWrapping="Wrap" Margin="8,4,0,12"/>
+                <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Explore.Title}" Style="{DynamicResource Value}" TextWrapping="Wrap" Margin="8,4,0,8"/>
                 <ListBox x:Name="Sections" Background="Transparent" BorderThickness="0" DisplayMemberPath="Text" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{DynamicResource A11y.league-topics}"/>
             </DockPanel>
         </Border>
@@ -34,7 +34,7 @@
                 </StackPanel>
                 <ListBox x:Name="Lines" AutomationProperties.Name="{DynamicResource A11y.section-results}" Background="{StaticResource Tone.101824}" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" MouseDoubleClick="OpenArticle" KeyDown="ReadArticle">
                     <ListBox.ItemTemplate><DataTemplate>
-                        <Grid Margin="0,4">
+                            <Grid Margin="0,2">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="1.05*"/><ColumnDefinition Width="1.5*"/></Grid.ColumnDefinitions>
                             <DockPanel>
                                 <ItemsControl ItemsSource="{Binding Champions}" Style="{DynamicResource IconRow}" Margin="0,0,4,0"/>

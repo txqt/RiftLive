@@ -1,7 +1,7 @@
 <UserControl x:Class="RiftLive.PlayPane"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Foreground="{StaticResource Tone.F2F6FD}">
-    <Grid Margin="20,16,20,4" MaxWidth="1200" MaxHeight="556">
+    <Grid Margin="20,16,20,4" MaxWidth="1200" MaxHeight="620">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="2*"/>
             </Grid.RowDefinitions>
